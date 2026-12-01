@@ -689,7 +689,10 @@ abstract final class _Tone {
 
   /// Good to go: free to give back, "กำลังไป" open.
   static Color ok(BuildContext c) =>
-      _dark(c) ? AppColors.foundationGreen300 : AppColors.foundationGreen700;
+      _dark(c) ? _okOnDark : AppColors.foundationGreen700;
+
+  /// A soft green for small text on the dark card (green 300 is too loud).
+  static const _okOnDark = Color(0xFF9BE58A);
 
   /// Too late.
   static Color bad(BuildContext c) =>

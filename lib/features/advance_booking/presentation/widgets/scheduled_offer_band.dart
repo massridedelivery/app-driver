@@ -36,7 +36,7 @@ class ScheduledOfferBand extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'งานจองล่วงหน้า · ลูกค้านัดรับตามเวลานี้',
+                  'งานจองล่วงหน้า',
                   style: AppTypography.caption5.copyWith(color: white),
                 ),
                 Text(
