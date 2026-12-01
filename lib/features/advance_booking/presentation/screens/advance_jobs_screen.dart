@@ -117,7 +117,13 @@ class _AdvanceJobsScreenState extends ConsumerState<AdvanceJobsScreen>
   }
 
   Future<void> _release(AdvanceRide ride) async {
-    final eligibility = ref.read(advanceEligibilityProvider).asData?.value;
+    // The late-release count for the sheet (design 5A); "งานของฉัน" alone
+    // never read it. Without it the sheet just leaves that line out.
+    AdvanceEligibility? eligibility;
+    try {
+      eligibility = await ref.read(advanceEligibilityProvider.future);
+    } catch (_) {}
+    if (!mounted) return;
     final ok = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
