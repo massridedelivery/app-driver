@@ -110,6 +110,7 @@ class JobCancellations {
   final _events = StreamController<JobCancelEvent>.broadcast();
   final _seen = <String>{};
   final _ownCompletions = <String>{};
+  final _ownEndings = <String, String>{};
 
   Stream<JobCancelEvent> get events => _events.stream;
 
@@ -121,8 +122,21 @@ class JobCancellations {
   /// The driver's COMPLETED didn't go through: a close is the office's again.
   void clearOwnCompletion(String jobId) => _ownCompletions.remove(jobId);
 
+  /// The driver is ending [jobId] themselves ("ลูกค้าไม่มา"): the
+  /// `job_status` CANCELLED frame that follows (BE v1.6.26, no
+  /// `cancelled_by`) is theirs, so the driver reads [message] whichever of
+  /// the frame and the reply comes first. Call before sending.
+  void markOwnEnding(String jobId, String message) =>
+      _ownEndings[jobId] = message;
+
+  /// The driver's own ending didn't go through.
+  void clearOwnEnding(String jobId) => _ownEndings.remove(jobId);
+
   void report(JobCancelEvent e) {
     if (e.closedByAdmin && _ownCompletions.contains(e.jobId)) return;
+    if (_ownEndings[e.jobId] case final own? when !e.closedByAdmin) {
+      e = JobCancelEvent(e.jobId, cancelledBy: e.cancelledBy, message: own);
+    }
     if (!_seen.add(e.jobId)) return;
     _events.add(e);
   }
@@ -131,5 +145,6 @@ class JobCancellations {
   void debugReset() {
     _seen.clear();
     _ownCompletions.clear();
+    _ownEndings.clear();
   }
 }

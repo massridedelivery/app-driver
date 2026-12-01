@@ -36,7 +36,22 @@ enum TransactionType {
   /// `CANCELLATION_FEE_COLLECTED` (BE PR #15): a customer's earlier cancel
   /// fee the driver took in cash on a later job. Negative — cash held for the
   /// company, owed back like the cash-fare debt. Never on QR jobs.
-  cancellationFeeCollected;
+  cancellationFeeCollected,
+
+  /// `ADVANCE_CANCEL_PENALTY` (BE v1.6.26): the late-release fee of a ride
+  /// booked ahead (negative), or the office waiving it (positive).
+  advanceCancelPenalty,
+
+  /// `CANCELLATION_COMPENSATION`: the driver's share of a customer's
+  /// late-cancel or no-show fee, paid once it is collected.
+  cancellationCompensation,
+
+  /// `LOAN_DISBURSEMENT`: a loan paid into the wallet.
+  loanDisbursement,
+
+  /// `LOAN_REPAYMENT`: an instalment (negative), or interest given back in
+  /// the cooling-off window (positive).
+  loanRepayment;
 
   /// Parses a raw API string (e.g. "FARE_PAYMENT") into a [TransactionType].
   /// Returns [TransactionType.adjustment] as a safe fallback for unknown values.
@@ -58,6 +73,14 @@ enum TransactionType {
         return TransactionType.promoDiscount;
       case 'CANCELLATION_FEE_COLLECTED':
         return TransactionType.cancellationFeeCollected;
+      case 'ADVANCE_CANCEL_PENALTY':
+        return TransactionType.advanceCancelPenalty;
+      case 'CANCELLATION_COMPENSATION':
+        return TransactionType.cancellationCompensation;
+      case 'LOAN_DISBURSEMENT':
+        return TransactionType.loanDisbursement;
+      case 'LOAN_REPAYMENT':
+        return TransactionType.loanRepayment;
       case 'ADJUSTMENT':
       default:
         return TransactionType.adjustment;
@@ -85,6 +108,14 @@ enum TransactionType {
         return 'MARKETING_EXPENSE';
       case TransactionType.cancellationFeeCollected:
         return 'CANCELLATION_FEE_COLLECTED';
+      case TransactionType.advanceCancelPenalty:
+        return 'ADVANCE_CANCEL_PENALTY';
+      case TransactionType.cancellationCompensation:
+        return 'CANCELLATION_COMPENSATION';
+      case TransactionType.loanDisbursement:
+        return 'LOAN_DISBURSEMENT';
+      case TransactionType.loanRepayment:
+        return 'LOAN_REPAYMENT';
     }
   }
 
@@ -97,10 +128,14 @@ enum TransactionType {
       case TransactionType.driverReferralBonus:
       case TransactionType.adjustment:
       case TransactionType.promoDiscount:
+      case TransactionType.cancellationCompensation:
+      case TransactionType.loanDisbursement:
         return true;
       case TransactionType.commissionDeduction:
       case TransactionType.withdrawal:
       case TransactionType.cancellationFeeCollected:
+      case TransactionType.advanceCancelPenalty:
+      case TransactionType.loanRepayment:
         return false;
     }
   }
@@ -108,3 +143,17 @@ enum TransactionType {
   /// Whether this transaction type deducts funds from the wallet.
   bool get isDebit => !isCredit;
 }
+
+/// The Thai row label for the wallet rows the backend began listing in
+/// v1.6.26 ([apiType] as sent, [amount] signed as the balance moved); null
+/// for any other type. Their `description` is English ("Late release fee
+/// #JOB-…"), so the label replaces it.
+String? walletRowLabel(String? apiType, num amount) =>
+    switch (apiType?.toUpperCase()) {
+      'ADVANCE_CANCEL_PENALTY' =>
+        amount > 0 ? 'คืนค่าปรับคืนงานจองล่วงหน้า' : 'ค่าปรับคืนงานจองล่วงหน้า',
+      'CANCELLATION_COMPENSATION' => 'ค่าชดเชยลูกค้ายกเลิก',
+      'LOAN_DISBURSEMENT' => 'รับเงินสินเชื่อ',
+      'LOAN_REPAYMENT' => amount > 0 ? 'คืนดอกเบี้ยสินเชื่อ' : 'ชำระสินเชื่อ',
+      _ => null,
+    };

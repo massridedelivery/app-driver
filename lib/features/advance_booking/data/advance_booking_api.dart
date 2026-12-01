@@ -83,7 +83,7 @@ class AdvanceBookingApi {
   /// "กำลังไป": the ride is accepted for the driver (job_accepted follows).
   Future<void> start(String id) => _call(() async {
     await _dio.post<dynamic>(Endpoints.driverAdvanceJobStart(id));
-  });
+  }, starting: true);
 
   /// "ลูกค้าไม่มา": closes the ride; returns the customer's no-show fee.
   Future<double> noShow(String jobId) => _call(() async {
@@ -92,11 +92,20 @@ class AdvanceBookingApi {
     return fee is num ? fee.toDouble() : 0;
   });
 
-  Future<T> _call<T>(Future<T> Function() run) async {
+  /// The backend answers any error it has no code for with 422
+  /// `CANNOT_START` (written for "กำลังไป"), so outside [starting] that code
+  /// means nothing and the driver gets the generic line.
+  Future<T> _call<T>(Future<T> Function() run, {bool starting = false}) async {
     try {
       return await run();
     } on DioException catch (e) {
-      throw asAdvanceError(e);
+      final error = asAdvanceError(e);
+      if (!starting &&
+          error is AdvanceBookingException &&
+          error.code == 'CANNOT_START') {
+        throw AdvanceBookingException(status: error.status, cause: e);
+      }
+      throw error;
     }
   }
 }

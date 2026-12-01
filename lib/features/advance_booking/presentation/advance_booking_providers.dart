@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:massdrive/core/services/location_service.dart';
 import 'package:massdrive/features/advance_booking/data/advance_booking_api.dart';
+import 'package:massdrive/features/advance_booking/data/advance_reminder_scheduler.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_eligibility.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_errors.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_pushes.dart';
@@ -49,12 +52,15 @@ final advanceBoardProvider = FutureProvider.autoDispose
       return api.board(lat: at?.latitude, lng: at?.longitude, day: day);
     }, retry: _retry);
 
-/// "งานของฉัน".
+/// "งานของฉัน". Every read also re-schedules the phone's own reminders for
+/// these rides (home watches it, so they follow claims, releases and pushes).
 final advanceMineProvider = FutureProvider.autoDispose<List<AdvanceRide>>((
   ref,
-) {
+) async {
   _refreshOnPush(ref);
-  return ref.watch(advanceBookingApiProvider).mine();
+  final rides = await ref.watch(advanceBookingApiProvider).mine();
+  unawaited(AdvanceReminderScheduler.sync(rides));
+  return rides;
 }, retry: _retry);
 
 /// After a claim / release / start: every list changed.

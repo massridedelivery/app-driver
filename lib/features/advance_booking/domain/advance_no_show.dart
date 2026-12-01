@@ -62,3 +62,6 @@ class AdvanceLiveRide {
       ' · แจ้ง "ลูกค้าไม่มา" ได้ตั้งแต่ '
       '${formatBangkokTime(noShowFrom(arrivedFallback: arrivedFallback))}';
 }
+
+/// What the driver reads once their "ลูกค้าไม่มา" closed the ride.
+const noShowClosedMessage = 'ปิดงานแล้ว เพราะผู้โดยสารไม่มาที่จุดรับ';
