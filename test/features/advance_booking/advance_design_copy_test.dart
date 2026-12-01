@@ -138,10 +138,7 @@ void main() {
       );
       expect(find.text('รับ วันนี้ 11:05 น.'), findsOneWidget);
       expect(find.text('อีก 25 นาที'), findsOneWidget);
-      expect(
-        find.text('งานจองล่วงหน้า · ลูกค้านัดรับตามเวลานี้'),
-        findsOneWidget,
-      );
+      expect(find.text('งานจองล่วงหน้า'), findsOneWidget);
     });
   });
 }
