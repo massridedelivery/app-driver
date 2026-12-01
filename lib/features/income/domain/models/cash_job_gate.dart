@@ -1,4 +1,4 @@
-import 'package:dio/dio.dart';
+import 'package:massdrive/core/data/sources/api_error.dart';
 import 'package:massdrive/core/utils/baht.dart';
 
 /// Admin-set notice from `credit_warning` on GET /api/driver/payouts/summary.
@@ -104,9 +104,8 @@ class CashJobBlockedException implements Exception {
 /// `driver is blocked from cash-on-delivery orders`, or `CASH_JOBS_BLOCKED`.
 bool isCashJobBlockedError(Object error) {
   if (error is CashJobBlockedException) return true;
-  if (error is! DioException) return false;
-  if (error.response?.statusCode != 403) return false;
-  final data = error.response?.data;
+  final (:status, body: data) = ApiError.httpOf(error);
+  if (status != 403) return false;
   final text = switch (data) {
     Map() => [
       data['code'],

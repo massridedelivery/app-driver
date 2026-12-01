@@ -4,7 +4,21 @@ class ApiException implements Exception {
   final String? message;
   final Map<String, dynamic>? data;
 
-  const ApiException(this.code, {this.status, this.message, this.data});
+  /// The HTTP status of the reply, when there was one.
+  final int? httpStatus;
+
+  /// The whole reply body (`{"code","error"}` etc.), so callers that only see
+  /// an [ApiException] can still branch on the backend's string `code`.
+  final Object? body;
+
+  const ApiException(
+    this.code, {
+    this.status,
+    this.message,
+    this.data,
+    this.httpStatus,
+    this.body,
+  });
 
   factory ApiException.fromResponse(dynamic data) {
     if (data is Map<String, dynamic>) {
@@ -32,6 +46,8 @@ class ApiException implements Exception {
         data: data['data'] is Map<String, dynamic>
             ? data['data'] as Map<String, dynamic>
             : null,
+        httpStatus: statusCode,
+        body: data,
       );
     }
     if (data != null) return ApiException.fromResponse(data);
