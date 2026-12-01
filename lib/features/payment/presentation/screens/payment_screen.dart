@@ -21,6 +21,7 @@ import 'package:massdrive/features/review/data/customer_review_api.dart';
 import 'package:massdrive/core/utils/baht.dart';
 import 'package:massdrive/features/payment/domain/collection_amounts.dart';
 import 'package:massdrive/features/payment/domain/extra_charge.dart';
+import 'package:massdrive/features/payment/presentation/widgets/ride_bill_boxes.dart';
 import 'package:massdrive/features/payment/presentation/widgets/extra_charge_sheet.dart';
 import 'package:massdrive/features/messenger/domain/models/messenger_order.dart';
 import 'package:massdrive/core/utils/friendly_error.dart';
@@ -249,6 +250,22 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   // collection to do, just confirm the delivery.
   bool get _alreadyPaid => (widget.paymentStatus ?? '').toUpperCase() == 'PAID';
   bool get _isMessenger => widget.service == ReviewService.messenger;
+
+  /// A ride (not food, a parcel or COD): the bill is the two boxes of
+  /// design 11A, "ลูกค้าจ่าย" and "รายได้ของคุณ".
+  bool get _rideBill {
+    final job = _rideJob;
+    return job != null &&
+        !job.isFood &&
+        widget.service != ReviewService.food &&
+        (widget.codAmount ?? 0) <= 0;
+  }
+
+  Widget _rideBillBoxes() => RideBillBoxes(
+    job: _rideJob!,
+    total: _totalFare,
+    earnings: _earnings,
+  );
 
   /// The order to call the customer of from here (at the drop-off, where it's
   /// most often needed): messenger by its order id, food/ride by the current
@@ -936,6 +953,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
             const SizedBox(height: 24),
           ],
 
+          if (_rideBill)
+            _rideBillBoxes()
+          else ...[
           // Breakdown
           // The parts of amount_due as the server gave them (BE #199):
           // fare + toll + waiting − discount = เก็บเงินลูกค้า.
@@ -1074,6 +1094,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           ],
 
           ..._earningsRows(),
+          ],
     ];
   }
 
@@ -1233,7 +1254,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                     ],
                   ),
 
-                ..._earningsRows(),
+                if (_rideBill) ...[
+                  const SizedBox(height: 16),
+                  _rideBillBoxes(),
+                ] else
+                  ..._earningsRows(),
               ],
             ),
           ),
