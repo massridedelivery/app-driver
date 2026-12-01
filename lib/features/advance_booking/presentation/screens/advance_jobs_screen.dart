@@ -1012,9 +1012,7 @@ class _TopUpButton extends StatelessWidget {
       onPressed: () => context.push(AppRoutes.creditWalletNamedPage),
       icon: const Icon(Icons.add_card_rounded, size: 18),
       label: const Text('เติมเงิน'),
-      style: TextButton.styleFrom(
-        foregroundColor: AppColors.foundationOrange700,
-      ),
+      style: TextButton.styleFrom(foregroundColor: _Tone.warn(context)),
     ),
   );
 }

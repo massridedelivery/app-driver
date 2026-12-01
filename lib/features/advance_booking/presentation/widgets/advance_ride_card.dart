@@ -40,6 +40,10 @@ class AdvanceRideCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final dimmed = ride.conflict || (ride.cashBlocked && dimCashBlocked);
+    // Small orange text that reads on the dark card too.
+    final warn = Theme.of(context).brightness == Brightness.dark
+        ? AppColors.foundationOrange400
+        : AppColors.foundationOrange800;
     final pay = paymentMethodLabel(ride.paymentMethod);
     final facts = [
       if (ride.distanceKm > 0) 'ระยะทาง ${_km(ride.distanceKm)}',
@@ -74,7 +78,7 @@ class AdvanceRideCard extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Text(
-                      'งานจากการแจ้งเตือน',
+                      'งานที่เลือก',
                       style: AppTypography.caption5.copyWith(
                         color: AppColors.foundationOrange700,
                         fontWeight: FontWeight.w700,
@@ -182,14 +186,14 @@ class AdvanceRideCard extends StatelessWidget {
                       Icon(
                         Icons.account_balance_wallet_outlined,
                         size: 16,
-                        color: AppColors.foundationOrange700,
+                        color: warn,
                       ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           'งานเงินสด · ยอดในกระเป๋าต่ำกว่าเกณฑ์รับงานเงินสด',
                           style: AppTypography.caption5.copyWith(
-                            color: AppColors.foundationOrange700,
+                            color: warn,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
