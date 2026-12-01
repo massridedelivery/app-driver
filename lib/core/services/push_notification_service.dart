@@ -325,6 +325,16 @@ class PushNotificationService {
         >();
     await android?.createNotificationChannel(_androidChannel);
     await android?.createNotificationChannel(_jobChannel);
+
+    // A reminder for a ride booked ahead (scheduled on the phone) that
+    // opened the app from closed: no response callback fires for it.
+    final launch = await _localNotifications.getNotificationAppLaunchDetails();
+    final route = launch?.notificationResponse?.payload;
+    if ((launch?.didNotificationLaunchApp ?? false) &&
+        route != null &&
+        Uri.tryParse(route)?.path == AppRoutes.advanceJobsNamedPage) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _navigateTo(route));
+    }
   }
 
   void _onForegroundMessage(RemoteMessage message) {

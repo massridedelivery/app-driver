@@ -45,6 +45,7 @@ import 'package:massdrive/features/profile/presentation/controllers/profile_cont
 import 'package:massdrive/features/setting/presentation/screens/setting_screen.dart';
 import 'package:massdrive/features/advance_booking/presentation/advance_booking_providers.dart';
 import 'package:massdrive/features/advance_booking/presentation/widgets/advance_count_badge.dart';
+import 'package:massdrive/features/advance_booking/presentation/widgets/advance_next_ride_card.dart';
 import 'package:shimmer/shimmer.dart';
 
 class OnlineStatusState {
@@ -858,6 +859,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const AdvanceNextRideCard(),
             const _OnlineAndStatus(),
             const SizedBox(height: 8),
             _buildMenuRow(),

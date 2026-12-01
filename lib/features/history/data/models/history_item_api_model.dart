@@ -62,7 +62,10 @@ class HistoryItemApiModel {
         DateTime.now();
     final effectiveAmount = amount ?? earnings;
     final rawDescription = description ?? title ?? _typeLabel(type);
-    final effectiveTitle = _formatDescription(rawDescription, type);
+    // BE v1.6.26 rows (late-release fee, loans…): English description.
+    final effectiveTitle =
+        walletRowLabel(type, effectiveAmount ?? 0) ??
+        _formatDescription(rawDescription, type);
     final effectiveStatus = _parseStatus(status);
 
     final effectiveServiceType =

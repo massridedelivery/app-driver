@@ -13,12 +13,17 @@ import 'package:massdrive/core/utils/baht.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_eligibility.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_errors.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_pushes.dart';
+import 'package:massdrive/features/advance_booking/domain/advance_reminders.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_ride.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_time.dart';
 import 'package:massdrive/features/advance_booking/presentation/advance_booking_providers.dart';
 import 'package:massdrive/features/advance_booking/presentation/advance_start.dart';
 import 'package:massdrive/features/advance_booking/presentation/widgets/advance_ride_card.dart';
+import 'package:massdrive/features/dependency_injection.dart';
+import 'package:massdrive/features/home/presentation/screens/home_screen.dart'
+    show onlineStatusProvider;
 import 'package:massdrive/features/income/presentation/controllers/wallet_controller.dart';
+import 'package:massdrive/features/job_live/domain/repositories/job_live_repository.dart';
 
 enum AdvanceJobsTab { board, mine }
 
@@ -154,13 +159,41 @@ class _AdvanceJobsScreenState extends ConsumerState<AdvanceJobsScreen>
 
   Future<void> _start(AdvanceRide ride) async {
     if (_starting) return;
+    // Another trip under way: the backend would hand this ride over on top
+    // of it, so finish that one first.
+    if (await _onAnotherJob(ride.id)) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: const Text('จบงานที่ทำอยู่ก่อน'),
+          content: Text(
+            'ตอนนี้คุณมีงานที่ยังไม่จบ จบงานนั้นก่อนแล้วค่อยกด "กำลังไป" '
+            '(กดได้ถึง ${formatBangkokTime(advanceSetOffBy(ride))})',
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(d).pop(),
+              style: _filled(context, AppColors.foundationOrange700),
+              child: const Text('ตกลง'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    // Offline, the ride would start without the location the customer
+    // follows: go online first, as part of setting off.
+    final offline = !ref.read(onlineStatusProvider).isOnline;
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
         title: const Text('เริ่มเดินทางไปรับลูกค้า?'),
         content: Text(
           'รับ ${formatBangkokDayTime(ride.scheduledAt, DateTime.now())}\n'
-          '${ride.pickupAddress}',
+          '${ride.pickupAddress}'
+          '${offline ? '\n\nตอนนี้คุณปิดรับงานอยู่ ระบบจะเปิดรับงานให้ก่อนเริ่มเดินทาง' : ''}',
         ),
         actions: [
           TextButton(
@@ -170,7 +203,7 @@ class _AdvanceJobsScreenState extends ConsumerState<AdvanceJobsScreen>
           FilledButton(
             onPressed: () => Navigator.of(d).pop(true),
             style: _filled(context, AppColors.foundationGreen700),
-            child: const Text('กำลังไป'),
+            child: Text(offline ? 'เปิดรับงานและไปรับ' : 'กำลังไป'),
           ),
         ],
       ),
@@ -178,6 +211,18 @@ class _AdvanceJobsScreenState extends ConsumerState<AdvanceJobsScreen>
     if (ok != true || !mounted) return;
     setState(() => _starting = true);
     try {
+      if (!ref.read(onlineStatusProvider).isOnline) {
+        try {
+          await ref.read(onlineStatusProvider.notifier).setStatus(true);
+        } catch (_) {}
+        if (!ref.read(onlineStatusProvider).isOnline) {
+          _toast(
+            'เปิดรับงานไม่สำเร็จ เปิดรับงานที่หน้าหลักแล้วกด "กำลังไป" '
+            'อีกครั้ง ก่อน ${formatBangkokTime(advanceSetOffBy(ride))}',
+          );
+          return;
+        }
+      }
       await ref.read(advanceBookingApiProvider).start(ride.id);
       // The ride is live now and has left "งานของฉัน".
       invalidateAdvanceLists(ref);
@@ -188,6 +233,17 @@ class _AdvanceJobsScreenState extends ConsumerState<AdvanceJobsScreen>
       _afterError(e);
     } finally {
       if (mounted) setState(() => _starting = false);
+    }
+  }
+
+  /// Whether the driver is on a trip other than [rideId] (`GET
+  /// /api/driver/active`). Unknown counts as no: the backend decides then.
+  Future<bool> _onAnotherJob(String rideId) async {
+    try {
+      final active = await getIt<JobLiveRepository>().getActiveSummary();
+      return active.any((a) => a.id != rideId);
+    } catch (_) {
+      return false;
     }
   }
 

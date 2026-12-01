@@ -331,7 +331,7 @@ class _TransactionTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _typeLabel(transaction.type),
+                      _typeLabel(transaction.type, transaction.amount),
                       style: AppTypography.caption3.copyWith(
                         color: context.palette.textPrimary,
                       ),
@@ -498,7 +498,7 @@ class _TransactionTile extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      _typeLabel(t.type),
+                      _typeLabel(t.type, t.amount),
                       style: AppTypography.heading6.copyWith(
                         color: context.palette.textPrimary,
                       ),
@@ -656,7 +656,11 @@ class _TransactionTile extends StatelessWidget {
       'commission_deduction',
     };
     if (typeEchoes.contains(lower)) return false;
-    return !lower.startsWith('trip #') && !lower.startsWith('commission for');
+    // The late-release fee's own English line ("Late release fee #JOB-…",
+    // "… waived …") only repeats the Thai row title.
+    return !lower.startsWith('trip #') &&
+        !lower.startsWith('commission for') &&
+        !lower.startsWith('late release fee');
   }
 
   IconData _typeIcon(TransactionType type) {
@@ -679,10 +683,20 @@ class _TransactionTile extends StatelessWidget {
         return Icons.local_offer_rounded;
       case TransactionType.cancellationFeeCollected:
         return Icons.event_busy_rounded;
+      case TransactionType.advanceCancelPenalty:
+        return Icons.event_busy_rounded;
+      case TransactionType.cancellationCompensation:
+        return Icons.volunteer_activism_rounded;
+      case TransactionType.loanDisbursement:
+      case TransactionType.loanRepayment:
+        return Icons.account_balance_wallet_rounded;
     }
   }
 
-  static String _typeLabel(TransactionType type) {
+  static String _typeLabel(TransactionType type, double amount) {
+    if (walletRowLabel(type.toApiString(), amount) case final label?) {
+      return label;
+    }
     switch (type) {
       case TransactionType.farePayment:
         return 'ค่าโดยสาร';
@@ -702,6 +716,12 @@ class _TransactionTile extends StatelessWidget {
         return 'ส่วนลด (บริษัทออกให้)';
       case TransactionType.cancellationFeeCollected:
         return cancellationFeeCollectedLabel;
+      // Labelled by walletRowLabel above.
+      case TransactionType.advanceCancelPenalty:
+      case TransactionType.cancellationCompensation:
+      case TransactionType.loanDisbursement:
+      case TransactionType.loanRepayment:
+        return 'ปรับยอด';
     }
   }
 }
@@ -775,7 +795,7 @@ class _JobCard extends StatelessWidget {
         JobCardLine(
           label: t.type == TransactionType.commissionDeduction
               ? commissionLabel(trip?.commissionRate)
-              : _TransactionTile._typeLabel(t.type),
+              : _TransactionTile._typeLabel(t.type, t.amount),
           amount: t.amount,
           badge: t.status == TransactionStatus.completed
               ? null

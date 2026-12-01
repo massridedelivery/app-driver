@@ -17,6 +17,10 @@
     <!-- Android 13+ requires this to be granted at runtime before notifications
          (including job-offer alerts) can be posted. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Reminders for rides booked ahead are scheduled on the phone
+         (flutter_local_notifications); after a reboot the plugin schedules
+         them again. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- In-app calls with the customer (WebRTC audio): the microphone, speaker
          and Bluetooth-headset routing, the incoming call over the lock screen,
          and the ongoing-call foreground service. That service declares its
@@ -93,6 +97,22 @@
             android:name="com.hiennv.flutter_callkit_incoming.CallkitNotificationService"
             android:foregroundServiceType="phoneCall|microphone"
             tools:replace="android:foregroundServiceType" />
+        <!-- flutter_local_notifications: delivers the scheduled reminders
+             for rides booked ahead, and schedules them again after a reboot
+             or an app update. -->
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

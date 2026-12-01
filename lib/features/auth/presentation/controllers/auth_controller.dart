@@ -1,3 +1,4 @@
+import 'package:massdrive/features/advance_booking/data/advance_reminder_scheduler.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:jwt_decoder/jwt_decoder.dart';
@@ -128,6 +129,8 @@ class AuthController extends _$AuthController {
       );
     } finally {
       await RouteRestorationService.instance.clear();
+      // The phone's reminders for rides booked ahead belong to this driver.
+      await AdvanceReminderScheduler.cancelAll();
       SessionNotifier.instance.setAuthenticated(false);
       await refresh();
     }

@@ -135,16 +135,16 @@ class _AdvanceNoShowActionState extends ConsumerState<AdvanceNoShowAction> {
     );
     if (ok != true || !mounted) return;
     setState(() => _sending = true);
+    // The CANCELLED frame can beat the reply: it must read as the no-show.
+    JobCancellations.instance.markOwnEnding(ride.jobId, noShowClosedMessage);
     try {
       await ref.read(advanceBookingApiProvider).noShow(ride.jobId);
       // The app-root listener closes the live screen and tells the driver.
       JobCancellations.instance.report(
-        JobCancelEvent(
-          ride.jobId,
-          message: 'ปิดงานแล้ว เพราะผู้โดยสารไม่มาที่จุดรับ',
-        ),
+        JobCancelEvent(ride.jobId, message: noShowClosedMessage),
       );
     } catch (e) {
+      JobCancellations.instance.clearOwnEnding(ride.jobId);
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
