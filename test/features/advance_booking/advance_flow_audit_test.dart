@@ -18,6 +18,7 @@ AdvanceRide _ride(String id, {DateTime? at, double fee = 60}) {
     id: id,
     scheduledAt: pickup,
     pickupAddress: 'สนามบินดอนเมือง',
+    dropoffAddress: 'อารีย์',
     rules: AdvanceRules(
       lateReleaseFee: fee,
       setOffFrom: pickup.subtract(const Duration(minutes: 60)),
@@ -86,6 +87,42 @@ void main() {
       expect(planAdvanceReminders([_ride('r1')], late), isEmpty);
     });
 
+    test('9B: 20:00 the evening before a morning pickup', () {
+      final afternoon = DateTime.utc(2026, 12, 2, 8); // 15:00 the day before
+      final plan = planAdvanceReminders([_ride('r1')], afternoon);
+      expect(plan.map((r) => r.kind), [
+        AdvanceReminderKind.eve,
+        AdvanceReminderKind.open,
+        AdvanceReminderKind.lastCall,
+      ]);
+      expect(plan.first.at, DateTime.utc(2026, 12, 2, 13)); // 20:00 Bangkok
+      expect(plan.first.title, 'พรุ่งนี้มีงานจอง 08:00 น.');
+      expect(plan.first.body, startsWith('สนามบินดอนเมือง → อารีย์\n'));
+      expect(plan.first.body, contains('ได้ตั้งแต่ 07:00 น.'));
+      expect(plan.first.payload, '/advance-jobs?job=r1');
+    });
+
+    test('9B: none for an afternoon pickup, none once 20:00 has passed', () {
+      final afternoon = DateTime.utc(2026, 12, 2, 8);
+      final pickupAt14 = _ride('r2', at: DateTime.utc(2026, 12, 3, 7));
+      expect(
+        planAdvanceReminders([pickupAt14], afternoon).map((r) => r.kind),
+        isNot(contains(AdvanceReminderKind.eve)),
+      );
+      final claimedLate = DateTime.utc(2026, 12, 2, 14); // 21:00
+      expect(
+        planAdvanceReminders([_ride('r1')], claimedLate).map((r) => r.kind),
+        [AdvanceReminderKind.open, AdvanceReminderKind.lastCall],
+      );
+    });
+
+    test('9B: a pickup just after midnight is reminded the evening before', () {
+      final at0030 = _ride('r3', at: DateTime.utc(2026, 12, 2, 17, 30));
+      final plan = planAdvanceReminders([at0030], DateTime.utc(2026, 12, 2, 5));
+      expect(plan.first.kind, AdvanceReminderKind.eve);
+      expect(plan.first.at, DateTime.utc(2026, 12, 2, 13)); // 20:00, 2 Dec
+    });
+
     test('ids are stable, distinct, and in their own block', () {
       final a = advanceReminderId('ride-a', AdvanceReminderKind.open);
       expect(advanceReminderId('ride-a', AdvanceReminderKind.open), a);
@@ -94,8 +131,13 @@ void main() {
         isNot(a),
       );
       expect(advanceReminderId('ride-b', AdvanceReminderKind.open), isNot(a));
+      expect(
+        advanceReminderId('ride-a', AdvanceReminderKind.eve),
+        isNot(advanceReminderId('ride-a', AdvanceReminderKind.lastCall)),
+      );
       for (final id in [
         a,
+        advanceReminderId('ride-a', AdvanceReminderKind.eve),
         advanceReminderId('ride-a', AdvanceReminderKind.lastCall),
         advanceReminderId('x' * 64, AdvanceReminderKind.lastCall),
       ]) {
@@ -124,7 +166,7 @@ void main() {
         _ride('r1'),
       ], DateTime.utc(2026, 12, 3, 0, 5))!;
       expect(next.stage, NextRideStage.setOffOpen);
-      expect(next.title, 'ถึงเวลากด "กำลังไป" · รับ 08:00 น.');
+      expect(next.title, 'งานจองรับ 08:00 น. · สนามบินดอนเมือง');
       expect(
         next.subtitle,
         'กดก่อน 07:40 น. ไม่งั้นงานจะถูกส่งต่อและมีค่าปรับ ฿60',
