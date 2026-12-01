@@ -859,8 +859,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const AdvanceNextRideCard(),
             const _OnlineAndStatus(),
+            // Design 8.1C: the booked ride sits between status and menu.
+            const AdvanceNextRideCard(),
             const SizedBox(height: 8),
             _buildMenuRow(),
           ],
