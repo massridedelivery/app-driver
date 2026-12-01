@@ -68,6 +68,9 @@ sealed class IncomingJobModel with _$IncomingJobModel {
     // inside amount_due. The company's money, not the driver's — collected on
     // its behalf. Absent → 0.
     @JsonKey(name: 'prior_cancel_fee') @Default(0.0) double priorCancelFee,
+    // A ride booked ahead: the advance booking fee inside `fare` (split by
+    // its own share, not the commission rate; BE v1.6.26). 0 without one.
+    @JsonKey(name: 'advance_booking_fee') @Default(0.0) double advanceBookingFee,
     // "PAID" once the customer paid by QR/card — then nothing is collected.
     @JsonKey(name: 'payment_status') String? paymentStatus,
     @JsonKey(name: 'payment_method') required String paymentMethod,
