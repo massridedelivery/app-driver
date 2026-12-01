@@ -9,7 +9,6 @@ import 'package:massdrive/core/constants/app_colors.dart';
 import 'package:massdrive/core/constants/app_routes.dart';
 import 'package:massdrive/core/constants/app_typography.dart';
 import 'package:massdrive/core/theme/app_palette.dart';
-import 'package:massdrive/core/utils/baht.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_eligibility.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_errors.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_pushes.dart';
@@ -17,7 +16,9 @@ import 'package:massdrive/features/advance_booking/domain/advance_ride.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_time.dart';
 import 'package:massdrive/features/advance_booking/presentation/advance_booking_providers.dart';
 import 'package:massdrive/features/advance_booking/presentation/advance_start.dart';
+import 'package:massdrive/features/advance_booking/presentation/screens/advance_ride_detail_screen.dart';
 import 'package:massdrive/features/advance_booking/presentation/widgets/advance_ride_card.dart';
+import 'package:massdrive/features/advance_booking/presentation/widgets/advance_tone.dart';
 import 'package:massdrive/features/income/presentation/controllers/wallet_controller.dart';
 
 enum AdvanceJobsTab { board, mine }
@@ -110,12 +111,14 @@ class _AdvanceJobsScreenState extends ConsumerState<AdvanceJobsScreen>
     }
   }
 
+  /// Design 3D: the ride on a full page ("ตรวจงานก่อนรับ") before the claim.
   Future<void> _claim(AdvanceRide ride) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (d) => _ClaimDialog(ride: ride),
+    final action = await AdvanceRideDetailScreen.open(
+      context,
+      ride,
+      held: false,
     );
-    if (ok != true || !mounted) return;
+    if (action != AdvanceDetailAction.claim || !mounted) return;
     try {
       await ref.read(advanceBookingApiProvider).claim(ride.id);
       invalidateAdvanceLists(ref);
@@ -158,6 +161,26 @@ class _AdvanceJobsScreenState extends ConsumerState<AdvanceJobsScreen>
     } catch (e) {
       _toastError(e, ride);
       _afterError(e);
+    }
+  }
+
+  /// Design 4.1E: a held ride on a full page; "คืนงาน" and "กำลังไป" there
+  /// come back here.
+  Future<void> _openHeld(AdvanceRide ride) async {
+    final action = await AdvanceRideDetailScreen.open(
+      context,
+      ride,
+      held: true,
+    );
+    if (!mounted) return;
+    switch (action) {
+      case AdvanceDetailAction.release:
+        await _release(ride);
+      case AdvanceDetailAction.start:
+        await _start(ride);
+      case AdvanceDetailAction.claim:
+      case null:
+        break;
     }
   }
 
@@ -204,6 +227,7 @@ class _AdvanceJobsScreenState extends ConsumerState<AdvanceJobsScreen>
                       highlightJobId: _highlight,
                       onRelease: _release,
                       onStart: _start,
+                      onOpen: _openHeld,
                       onBrowse: () =>
                           _tabs.animateTo(AdvanceJobsTab.board.index),
                     ),
@@ -343,7 +367,7 @@ class _BoardTabState extends ConsumerState<_BoardTab>
 
   Widget _boardCard(AdvanceRide ride) {
     final rules = ride.rules;
-    return AdvanceRideCard(
+    final card = AdvanceRideCard(
       ride: ride,
       now: widget.now,
       footer: Column(
@@ -356,7 +380,7 @@ class _BoardTabState extends ConsumerState<_BoardTab>
             onPressed: ride.conflict || ride.cashBlocked
                 ? null
                 : () => widget.onClaim(ride),
-            style: _filled(context, AppColors.foundationOrange700),
+            style: advanceFilled(context, AppColors.foundationOrange700),
             child: Text(
               ride.conflict
                   ? 'เวลาชนกับงานที่รับไว้'
@@ -368,6 +392,13 @@ class _BoardTabState extends ConsumerState<_BoardTab>
           if (ride.cashBlocked && !ride.conflict) const _TopUpButton(),
         ],
       ),
+    );
+    // The whole card opens "ตรวจงานก่อนรับ" too (design 3D).
+    return GestureDetector(
+      onTap: ride.conflict || ride.cashBlocked
+          ? null
+          : () => widget.onClaim(ride),
+      child: card,
     );
   }
 }
@@ -507,12 +538,16 @@ class _MineTab extends ConsumerStatefulWidget {
     required this.onRelease,
     required this.onStart,
     required this.onBrowse,
+    required this.onOpen,
     this.highlightJobId,
   });
 
   final DateTime now;
   final Future<void> Function(AdvanceRide ride) onRelease;
   final Future<void> Function(AdvanceRide ride) onStart;
+
+  /// The ride's full page (design 4.1E).
+  final Future<void> Function(AdvanceRide ride) onOpen;
   final VoidCallback onBrowse;
   final String? highlightJobId;
 
@@ -528,13 +563,15 @@ class _MineTabState extends ConsumerState<_MineTab> {
 
   DateTime get now => widget.now;
 
-  /// Bring the marked ride into view once it is laid out. A ride no longer
-  /// in the list (released, cancelled, unassigned) is simply not there.
+  /// Bring the marked ride into view once it is laid out, and open its
+  /// page (design 4.1E: the home card's "ดูงาน" and a tapped push land on
+  /// it). A ride no longer in the list (released, cancelled, unassigned) is
+  /// simply not there.
   void _scrollToHighlight(List<AdvanceRide> rides) {
     final id = widget.highlightJobId;
-    if (id == null || id == _scrolledTo || !rides.any((r) => r.id == id)) {
-      return;
-    }
+    if (id == null || id == _scrolledTo) return;
+    final ride = rides.where((r) => r.id == id).firstOrNull;
+    if (ride == null) return;
     _scrolledTo = id;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final ctx = _highlightKey.currentContext;
@@ -544,6 +581,7 @@ class _MineTabState extends ConsumerState<_MineTab> {
         alignment: 0.1,
         duration: const Duration(milliseconds: 300),
       );
+      if (mounted) widget.onOpen(ride);
     });
   }
 
@@ -614,7 +652,7 @@ class _MineTabState extends ConsumerState<_MineTab> {
     final window = startWindowAt(rules, now);
     final p = context.palette;
     final marked = ride.id == widget.highlightJobId;
-    return AdvanceRideCard(
+    final card = AdvanceRideCard(
       key: marked ? _highlightKey : null,
       ride: ride,
       now: now,
@@ -631,7 +669,7 @@ class _MineTabState extends ConsumerState<_MineTab> {
               'เติมเงินก่อนกด "กำลังไป" ถ้ายอดยังไม่ถึงเกณฑ์ตอนถึงเวลา '
               'งานจะถูกส่งต่อให้คนอื่น (ไม่มีค่าปรับ)',
               style: AppTypography.caption5.copyWith(
-                color: _Tone.warn(context),
+                color: AdvanceTone.warn(context),
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -642,8 +680,8 @@ class _MineTabState extends ConsumerState<_MineTab> {
             startHint(rules, now),
             style: AppTypography.caption5.copyWith(
               color: switch (window) {
-                StartWindow.open => _Tone.ok(context),
-                StartWindow.late => _Tone.bad(context),
+                StartWindow.open => AdvanceTone.ok(context),
+                StartWindow.late => AdvanceTone.bad(context),
                 StartWindow.notYet => p.textSecondary,
               },
               fontWeight: FontWeight.w700,
@@ -664,7 +702,7 @@ class _MineTabState extends ConsumerState<_MineTab> {
                   onPressed: window == StartWindow.notYet
                       ? null
                       : () => widget.onStart(ride),
-                  style: _filled(context, AppColors.foundationGreen700),
+                  style: advanceFilled(context, AppColors.foundationGreen700),
                   child: Text(startButtonLabel(rules, now)),
                 ),
               ),
@@ -673,41 +711,15 @@ class _MineTabState extends ConsumerState<_MineTab> {
         ],
       ),
     );
+    return GestureDetector(
+      key: ValueKey('advance-mine-${ride.id}'),
+      onTap: () => widget.onOpen(ride),
+      child: card,
+    );
   }
 }
 
 // ── Shared pieces ───────────────────────────────────────────────────────
-
-/// Filled buttons with white text on both themes (the dark theme's default
-/// on-primary is dark brown, hard to read on orange or green).
-ButtonStyle _filled(BuildContext context, Color background) =>
-    FilledButton.styleFrom(
-      backgroundColor: background,
-      foregroundColor: Colors.white,
-      disabledBackgroundColor: context.palette.surfaceAlt,
-      disabledForegroundColor: context.palette.textSecondary,
-    );
-
-/// Text colours that read on the card in both themes.
-abstract final class _Tone {
-  static bool _dark(BuildContext c) =>
-      Theme.of(c).brightness == Brightness.dark;
-
-  /// A cost ahead: giving the ride back is no longer free.
-  static Color warn(BuildContext c) =>
-      _dark(c) ? AppColors.foundationOrange400 : AppColors.foundationOrange800;
-
-  /// Good to go: free to give back, "กำลังไป" open.
-  static Color ok(BuildContext c) =>
-      _dark(c) ? _okOnDark : AppColors.foundationGreen700;
-
-  /// A soft green for small text on the dark card (green 300 is too loud).
-  static const _okOnDark = Color(0xFF9BE58A);
-
-  /// Too late.
-  static Color bad(BuildContext c) =>
-      _dark(c) ? AppColors.foundationRed400 : AppColors.foundationRed700;
-}
 
 /// The release line ("คืนฟรีถึง …", or what giving it back costs) and the
 /// wait at pickup. [held]: the driver's own ride (design 4A); otherwise a
@@ -735,8 +747,8 @@ class _RulesLines extends StatelessWidget {
           releaseLine(rules, now, held: held),
           style: style.copyWith(
             color: free
-                ? (held ? _Tone.ok(context) : p.textSecondary)
-                : _Tone.warn(context),
+                ? (held ? AdvanceTone.ok(context) : p.textSecondary)
+                : AdvanceTone.warn(context),
           ),
         ),
         if (rules.waitMinutes > 0)
@@ -840,100 +852,6 @@ class _Message extends StatelessWidget {
   }
 }
 
-class _ClaimDialog extends StatelessWidget {
-  const _ClaimDialog({required this.ride});
-
-  final AdvanceRide ride;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final rules = ride.rules;
-    final now = DateTime.now();
-    final body = AppTypography.caption3.copyWith(
-      color: p.textPrimary,
-      height: 1.5,
-    );
-    final late = claimLateNote(rules, now);
-    final route = [
-      ride.pickupAddress,
-      ride.dropoffAddress,
-    ].where((a) => a.isNotEmpty).join(' → ');
-    return AlertDialog(
-      title: const Text('รับงานจองนี้?'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'รับ ${formatBangkokDayTime(ride.scheduledAt, now)}',
-            style: body.copyWith(fontWeight: FontWeight.w700),
-          ),
-          if (route.isNotEmpty)
-            Text(route, style: body.copyWith(color: p.textSecondary)),
-          if (ride.earnings != null) ...[
-            const SizedBox(height: 12),
-            Text.rich(
-              TextSpan(
-                text: 'รายได้สุทธิโดยประมาณ ',
-                children: [
-                  TextSpan(
-                    text: formatBaht(ride.earnings!.net),
-                    style: TextStyle(
-                      color: _Tone.ok(context),
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-              style: body,
-            ),
-          ],
-          const SizedBox(height: 12),
-          if (late != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.foundationOrange700.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                late,
-                key: const ValueKey('claim-late-note'),
-                style: body.copyWith(color: _Tone.warn(context)),
-              ),
-            )
-          else if (rules?.freeReleaseUntil != null)
-            Text(
-              'คืนฟรีได้ถึง ${formatBangkokDateTime(rules!.freeReleaseUntil!)}'
-              '${rules.lateReleaseFee > 0 ? ' หลังจากนั้นค่าปรับ ${formatBaht(rules.lateReleaseFee)}' : ''}',
-              style: body,
-            ),
-          if (rules?.setOffFrom != null && rules?.setOffBy != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              'ต้องกด "กำลังไป" ระหว่าง ${formatBangkokTime(rules!.setOffFrom!)}'
-              '–${formatBangkokTime(rules.setOffBy!)} ไม่อย่างนั้นงานจะถูกส่งต่อและมีค่าปรับ',
-              style: body,
-            ),
-          ],
-        ],
-      ),
-      actions: [
-        OutlinedButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('ยกเลิก'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          style: _filled(context, AppColors.foundationOrange700),
-          child: const Text('รับงาน'),
-        ),
-      ],
-    );
-  }
-}
-
 class _ReleaseSheet extends StatelessWidget {
   const _ReleaseSheet({required this.terms, this.eligibility});
 
@@ -960,8 +878,8 @@ class _ReleaseSheet extends StatelessWidget {
               terms.headline,
               style: AppTypography.caption2.copyWith(
                 color: terms.chargesFee
-                    ? _Tone.bad(context)
-                    : _Tone.ok(context),
+                    ? AdvanceTone.bad(context)
+                    : AdvanceTone.ok(context),
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -981,7 +899,7 @@ class _ReleaseSheet extends StatelessWidget {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              style: _filled(
+              style: advanceFilled(
                 context,
                 terms.chargesFee
                     ? AppColors.foundationRed700
@@ -1012,7 +930,7 @@ class _TopUpButton extends StatelessWidget {
       onPressed: () => context.push(AppRoutes.creditWalletNamedPage),
       icon: const Icon(Icons.add_card_rounded, size: 18),
       label: const Text('เติมเงิน'),
-      style: TextButton.styleFrom(foregroundColor: _Tone.warn(context)),
+      style: TextButton.styleFrom(foregroundColor: AdvanceTone.warn(context)),
     ),
   );
 }

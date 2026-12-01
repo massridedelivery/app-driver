@@ -462,27 +462,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       body: Stack(
         children: [
           const _HomeMap(),
+          // Design 8.1B: the booked ride's card (when there is one) heads the
+          // screen; the round buttons and the active-job banner sit under it.
           Positioned(
             top: MediaQuery.of(context).padding.top + 16,
-            right: 16,
-            child: const InboxBellButton(),
-          ),
-          Positioned(
-            top: MediaQuery.of(context).padding.top + 76,
-            right: 16,
-            child: _buildSettingsButton(),
-          ),
-          Positioned(
-            top: MediaQuery.of(context).padding.top + 136,
-            right: 16,
-            child: const _RecenterButton(),
-          ),
-          // Persistent indicator when the driver has a job in progress.
-          Positioned(
-            top: MediaQuery.of(context).padding.top + 196,
             left: 16,
             right: 16,
-            child: const ActiveJobBanner(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (isVerified) const AdvanceNextRideCard(),
+                const Align(
+                  alignment: Alignment.centerRight,
+                  child: InboxBellButton(),
+                ),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: _buildSettingsButton(),
+                ),
+                const SizedBox(height: 10),
+                const Align(
+                  alignment: Alignment.centerRight,
+                  child: _RecenterButton(),
+                ),
+                const SizedBox(height: 10),
+                // Persistent indicator when the driver has a job in progress.
+                const ActiveJobBanner(),
+              ],
+            ),
           ),
           loadFailed
               ? HomeOfflineCard(
@@ -860,8 +869,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const _OnlineAndStatus(),
-            // Design 8.1C: the booked ride sits between status and menu.
-            const AdvanceNextRideCard(),
             const SizedBox(height: 8),
             _buildMenuRow(),
           ],

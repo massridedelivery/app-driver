@@ -30,23 +30,24 @@ Future<void> _pump(WidgetTester tester, List<AdvanceRide> held) async {
 }
 
 void main() {
-  testWidgets('8.1C: once "กำลังไป" is open, one orange row with the button', (
+  testWidgets('8B: once "กำลังไป" is open, the card carries both buttons', (
     tester,
   ) async {
     await _pump(tester, [_ride(const Duration(minutes: 40))]);
     expect(find.textContaining('สนามบินดอนเมือง'), findsOneWidget);
-    expect(find.textContaining('ค่าปรับ ฿60'), findsOneWidget);
-    expect(find.text('ดูงาน'), findsNothing);
-    final start = find.byKey(const ValueKey('advance-next-ride-start'));
-    expect(start, findsOneWidget);
-    // One row: the button sits beside the lines, on one line itself.
-    final card = tester.getRect(
-      find.byKey(const ValueKey('advance-next-ride')),
+    expect(find.text('ดูงาน'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('advance-next-ride-start')),
+      findsOneWidget,
     );
-    final button = tester.getRect(start);
-    expect(button.right, greaterThan(card.center.dx));
-    expect(button.height, lessThan(60));
-    expect(card.height, lessThan(110));
+    expect(find.textContaining('ค่าปรับ ฿60'), findsOneWidget);
+    // 2 : 3, and "ดูงาน" on one line (A07 showed it crushed to a column).
+    final view = tester.getSize(find.widgetWithText(OutlinedButton, 'ดูงาน'));
+    final start = tester.getSize(
+      find.byKey(const ValueKey('advance-next-ride-start')),
+    );
+    expect(view.width / start.width, closeTo(2 / 3, 0.1));
+    expect(view.height, lessThan(60));
   });
 
   testWidgets('before it opens: a quiet card, no "กำลังไป"', (tester) async {
