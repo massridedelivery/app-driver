@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_ride.dart';
 import 'package:massdrive/features/advance_booking/presentation/screens/advance_ride_detail_screen.dart';
+import 'package:massdrive/features/job_live/presentation/widgets/ride_flow_widgets.dart';
 
 AdvanceRide _ride({
   Duration untilPickup = const Duration(hours: 5),
@@ -78,6 +79,9 @@ void main() {
       final popped = await _open(tester, _ride(), held: false);
       expect(find.text('ตรวจงานก่อนรับ'), findsOneWidget);
       expect(find.textContaining('ดิ เอ็กซ์ เซ็นทริค'), findsOneWidget);
+      // The ride offer's pins and connector, not Material icons.
+      expect(find.byType(RideStopsTimeline), findsOneWidget);
+      expect(find.byIcon(Icons.location_on), findsNothing);
       expect(find.textContaining('รอหน้าล็อบบี้'), findsOneWidget);
       expect(find.text('ถ้ารับงานนี้'), findsOneWidget);
       expect(find.textContaining('คืนฟรีได้ถึง'), findsOneWidget);
