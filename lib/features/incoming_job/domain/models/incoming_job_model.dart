@@ -46,6 +46,15 @@ sealed class IncomingJobModel with _$IncomingJobModel {
     // This driver's rate on the job, a fraction (driver_earnings.commission_rate).
     @JsonKey(name: 'commission_rate', readValue: readDriverCommissionRate)
     double? driverCommissionRate,
+    // A ride booked ahead with a fee: the fee's driver / platform parts
+    // (driver_earnings.advance_fee_share / advance_fee_commission, BE v1.6.26).
+    @JsonKey(name: 'advance_fee_share', readValue: readDriverAdvanceFeeShare)
+    double? driverAdvanceFeeShare,
+    @JsonKey(
+      name: 'advance_fee_commission',
+      readValue: readDriverAdvanceFeeCommission,
+    )
+    double? driverAdvanceFeeCommission,
     // What makes up amount_due (= fare + toll + waiting − discount), shown as
     // the collect screen's breakdown. From the active-job read (BE #198/#199).
     @JsonKey(name: 'toll_fee') @Default(0.0) double tollFee,
@@ -103,6 +112,8 @@ sealed class IncomingJobModel with _$IncomingJobModel {
           driverNet: driverNet!,
           commission: driverCommission,
           commissionRate: driverCommissionRate,
+          advanceFeeShare: driverAdvanceFeeShare ?? 0,
+          advanceFeeCommission: driverAdvanceFeeCommission ?? 0,
         );
 
   /// The pickup time of a ride booked for later (scheduled_job_offer); null
@@ -160,6 +171,20 @@ Object? readDriverCommission(Map json, String key) {
 Object? readDriverCommissionRate(Map json, String key) {
   final e = json['driver_earnings'];
   return e is Map ? e['commission_rate'] : null;
+}
+
+/// `driver_earnings.advance_fee_share`: the driver's part of an advance
+/// booking fee (BE v1.6.26).
+Object? readDriverAdvanceFeeShare(Map json, String key) {
+  final e = json['driver_earnings'];
+  return e is Map ? e['advance_fee_share'] : null;
+}
+
+/// `driver_earnings.advance_fee_commission`: the platform's part of an
+/// advance booking fee, inside commission (BE v1.6.26).
+Object? readDriverAdvanceFeeCommission(Map json, String key) {
+  final e = json['driver_earnings'];
+  return e is Map ? e['advance_fee_commission'] : null;
 }
 
 /// Reads the customer name from either a flat `passenger_name` field or the
