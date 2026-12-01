@@ -41,6 +41,13 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('ค่าปรับ ฿60'), findsOneWidget);
+    // 2 : 3, and "ดูงาน" on one line (A07 showed it crushed to a column).
+    final view = tester.getSize(find.widgetWithText(OutlinedButton, 'ดูงาน'));
+    final start = tester.getSize(
+      find.byKey(const ValueKey('advance-next-ride-start')),
+    );
+    expect(view.width / start.width, closeTo(2 / 3, 0.1));
+    expect(view.height, lessThan(60));
   });
 
   testWidgets('before it opens: a quiet card, no "กำลังไป"', (tester) async {
