@@ -156,8 +156,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     final earnings = _earnings;
     if (earnings == null) return const [];
     final net = earnings.driverNet;
-    final commission = earnings.commission;
+    // At the driver's rate, on the fare without an advance booking fee; the
+    // fee's split gets its own line (BE v1.6.26).
+    final commission = earnings.rateCommission;
     final pct = commissionPercent(earnings.commissionRate);
+    final feeLine = earnings.advanceFeeLine;
     return [
       const SizedBox(height: 12),
       if (commission != null && commission > 0) ...[
@@ -177,6 +180,16 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 8),
+      ],
+      if (feeLine != null) ...[
+        Text(
+          feeLine,
+          key: const ValueKey('payment-advance-fee'),
+          style: AppTypography.body2.copyWith(
+            color: context.palette.textSecondary,
+          ),
         ),
         const SizedBox(height: 8),
       ],

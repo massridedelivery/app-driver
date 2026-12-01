@@ -29,6 +29,12 @@ _IncomingJobModel _$IncomingJobModelFromJson(
       ?.toDouble(),
   driverCommissionRate:
       (readDriverCommissionRate(json, 'commission_rate') as num?)?.toDouble(),
+  driverAdvanceFeeShare:
+      (readDriverAdvanceFeeShare(json, 'advance_fee_share') as num?)
+          ?.toDouble(),
+  driverAdvanceFeeCommission:
+      (readDriverAdvanceFeeCommission(json, 'advance_fee_commission') as num?)
+          ?.toDouble(),
   tollFee: (json['toll_fee'] as num?)?.toDouble() ?? 0.0,
   otherFee: (json['other_fee'] as num?)?.toDouble() ?? 0.0,
   otherFeeNote: json['other_fee_note'] as String?,
@@ -78,6 +84,8 @@ Map<String, dynamic> _$IncomingJobModelToJson(_IncomingJobModel instance) =>
       'driver_net': instance.driverNet,
       'commission': instance.driverCommission,
       'commission_rate': instance.driverCommissionRate,
+      'advance_fee_share': instance.driverAdvanceFeeShare,
+      'advance_fee_commission': instance.driverAdvanceFeeCommission,
       'toll_fee': instance.tollFee,
       'other_fee': instance.otherFee,
       'other_fee_note': instance.otherFeeNote,

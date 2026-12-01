@@ -5,11 +5,20 @@ import 'package:massdrive/core/utils/baht.dart';
 /// commission + driver_net == fare, worked out on the full fare (a platform
 /// promo is not taken from the driver). The app never computes these itself:
 /// without the block nothing is shown.
+///
+/// A ride booked ahead with an advance booking fee (BE v1.6.26) splits the
+/// fee by its own share, not the rate: the driver keeps [advanceFeeShare]
+/// (inside driver_net) and the platform [advanceFeeCommission] (inside
+/// commission). So commission = rate × (fare − fee + waiting) +
+/// advance_fee_commission; the % line shows only the first part
+/// ([rateCommission]) and the fee gets its own line ([advanceFeeLine]).
 class DriverEarnings {
   const DriverEarnings({
     required this.driverNet,
     this.commission,
     this.commissionRate,
+    this.advanceFeeShare = 0,
+    this.advanceFeeCommission = 0,
   });
 
   final double driverNet;
@@ -17,6 +26,29 @@ class DriverEarnings {
 
   /// A fraction: 0.2 is 20 %.
   final double? commissionRate;
+
+  /// The advance booking fee's part the driver keeps; 0 without a fee.
+  final double advanceFeeShare;
+
+  /// The advance booking fee's part the platform keeps, inside [commission];
+  /// 0 without a fee.
+  final double advanceFeeCommission;
+
+  bool get hasAdvanceFee => advanceFeeShare > 0 || advanceFeeCommission > 0;
+
+  /// The commission at the driver's rate, on the fare without the advance
+  /// booking fee: [commission] less [advanceFeeCommission].
+  double? get rateCommission {
+    final c = commission;
+    if (c == null) return null;
+    final r = c - advanceFeeCommission;
+    return r <= 0 ? 0 : (r * 100).roundToDouble() / 100;
+  }
+
+  /// "ค่าจองล่วงหน้า: คุณได้ ฿10" (BE's wording); null without a fee.
+  String? get advanceFeeLine => hasAdvanceFee
+      ? 'ค่าจองล่วงหน้า: คุณได้ ${formatBaht(advanceFeeShare)}'
+      : null;
 
   /// Null unless [raw] is a map with a numeric `driver_net`.
   static DriverEarnings? fromJson(Object? raw) {
@@ -27,6 +59,8 @@ class DriverEarnings {
       driverNet: net,
       commission: _num(raw['commission']),
       commissionRate: _num(raw['commission_rate']),
+      advanceFeeShare: _num(raw['advance_fee_share']) ?? 0,
+      advanceFeeCommission: _num(raw['advance_fee_commission']) ?? 0,
     );
   }
 
@@ -34,17 +68,23 @@ class DriverEarnings {
     'driver_net': driverNet,
     'commission': commission,
     'commission_rate': commissionRate,
+    if (advanceFeeShare > 0) 'advance_fee_share': advanceFeeShare,
+    if (advanceFeeCommission > 0)
+      'advance_fee_commission': advanceFeeCommission,
   };
 
   /// "ค่าคอม 20% (฿13)", "ค่าคอม ฿13" without a rate, null without a
-  /// commission.
+  /// commission. With an advance booking fee the % is on the fare without
+  /// it, and the fee follows: "ค่าคอม 20% (฿13) · ค่าจองล่วงหน้า: คุณได้ ฿10".
   String? get commissionLine {
-    final c = commission;
+    final c = rateCommission;
     if (c == null) return null;
     final pct = commissionPercent(commissionRate);
-    return pct == null
+    final line = pct == null
         ? 'ค่าคอม ${formatBaht(c)}'
         : 'ค่าคอม $pct (${formatBaht(c)})';
+    final fee = advanceFeeLine;
+    return fee == null ? line : '$line · $fee';
   }
 }
 
