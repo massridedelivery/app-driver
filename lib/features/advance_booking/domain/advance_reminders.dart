@@ -158,7 +158,7 @@ List<AdvanceReminder> planAdvanceReminders(
           at: last,
           title: 'อีก ${lastCallLead.inMinutes} นาทีต้องกด "กำลังไป"',
           body:
-              'งานจองรับ $pickup: ถ้าไม่กดก่อน $deadline '
+              'งานจองรับ $pickup · ถ้าไม่กดก่อน $deadline '
               '${missedSetOffCost(ride)}',
           payload: payload,
         ),
