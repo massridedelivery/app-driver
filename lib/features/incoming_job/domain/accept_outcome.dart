@@ -1,4 +1,3 @@
-import 'package:dio/dio.dart';
 import 'package:massdrive/core/data/sources/api_error.dart';
 import 'package:massdrive/features/income/domain/models/cash_job_gate.dart';
 
@@ -23,22 +22,22 @@ enum AcceptOutcome {
   cashBlocked,
 }
 
-/// 409 `{"code":"job_taken"}` from POST /api/driver/jobs/:id/accept.
+/// 409 `{"code":"job_taken"}` from POST /api/driver/jobs/:id/accept. The
+/// ride accept goes through `BaseApiService`, so it arrives as an
+/// `ApiException`; food and parcel as a raw `DioException`.
 bool isJobTakenError(Object error) {
-  if (error is! DioException) return false;
-  final data = error.response?.data;
-  return error.response?.statusCode == 409 &&
-      data is Map &&
-      data['code']?.toString() == 'job_taken';
+  final (:status, :body) = ApiError.httpOf(error);
+  return status == 409 &&
+      body is Map &&
+      body['code']?.toString() == 'job_taken';
 }
 
 /// 409 / 403 on an accept that a retry can't fix (BE v1.6.26): 409 "taken"
 /// or, for food, "this order is no longer available"; 403 "this job was not
 /// offered to you". The cash-job 403 is told apart by the caller first.
 bool isOfferGoneError(Object error) {
-  if (error is! DioException) return false;
-  final code = error.response?.statusCode;
-  return code == 409 || code == 403;
+  final status = ApiError.httpOf(error).status;
+  return status == 409 || status == 403;
 }
 
 /// How a failed food accept ends: the cash-job 403 first, then any other
@@ -52,7 +51,9 @@ AcceptOutcome foodAcceptOutcomeOf(Object error) {
 /// What to tell the driver when an accept didn't land: the backend's own
 /// message (in the phone's language) when it sent one, else ours.
 String acceptFailureMessage(AcceptOutcome o, Object? error) =>
-    (error is DioException ? ApiError.serverMessage(error) : null) ??
+    (error == null
+        ? null
+        : ApiError.messageFromBody(ApiError.httpOf(error).body)) ??
     acceptOutcomeMessage(o);
 
 /// Message for an accept that didn't land.

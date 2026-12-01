@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:massdrive/core/managers/api/api_exception.dart';
+import 'package:massdrive/features/income/domain/models/cash_job_gate.dart';
 import 'package:massdrive/features/incoming_job/domain/accept_outcome.dart';
 import 'package:massdrive/features/incoming_job/domain/models/incoming_job_model.dart';
 import 'package:massdrive/features/income/presentation/statement_entries.dart';
@@ -42,6 +44,65 @@ void main() {
         acceptOutcomeMessage(AcceptOutcome.failed),
         'รับงานไม่สำเร็จ กรุณาลองใหม่',
       );
+    });
+  });
+
+  group('ride accept through BaseApiService (ApiException)', () {
+    // The ride accept goes through BaseApiService, which rethrows the
+    // DioException as an ApiException; the outcome must not change.
+    ApiException wrapped(int code, Object? body) =>
+        ApiException.fromDioError(_err(code, body));
+
+    test('409 job_taken is "taken" and closes the offer', () {
+      final e = wrapped(409, {
+        'code': 'job_taken',
+        'error': 'งานนี้ถูกรับไปแล้ว',
+      });
+      expect(isJobTakenError(e), isTrue);
+      expect(
+        acceptFailureMessage(AcceptOutcome.taken, e),
+        'งานนี้ถูกรับไปแล้ว',
+      );
+    });
+
+    test('409 job_cancelled and 403 job_not_offered close the offer', () {
+      final cancelled = wrapped(409, {
+        'code': 'job_cancelled',
+        'error': 'งานนี้ถูกยกเลิกแล้ว',
+      });
+      expect(isJobTakenError(cancelled), isFalse);
+      expect(isOfferGoneError(cancelled), isTrue);
+      expect(
+        acceptFailureMessage(AcceptOutcome.unavailable, cancelled),
+        'งานนี้ถูกยกเลิกแล้ว',
+      );
+      expect(
+        isOfferGoneError(wrapped(403, {'code': 'job_not_offered'})),
+        isTrue,
+      );
+      // A bare code is not a sentence: our own Thai line.
+      expect(
+        acceptFailureMessage(
+          AcceptOutcome.unavailable,
+          wrapped(409, {'error': 'next_ride_unavailable'}),
+        ),
+        'งานนี้ไม่สามารถรับได้แล้ว',
+      );
+    });
+
+    test('the cash-job 403 is still told apart', () {
+      final e = wrapped(403, {'code': 'CASH_JOBS_BLOCKED'});
+      expect(isCashJobBlockedError(e), isTrue);
+      expect(
+        isCashJobBlockedError(wrapped(403, {'code': 'job_not_offered'})),
+        isFalse,
+      );
+    });
+
+    test('5xx and network errors still go to the /active re-check', () {
+      expect(isOfferGoneError(wrapped(503, {'error': 'retry'})), isFalse);
+      expect(isOfferGoneError(const ApiException(0)), isFalse);
+      expect(isOfferGoneError(Exception('timeout')), isFalse);
     });
   });
 
