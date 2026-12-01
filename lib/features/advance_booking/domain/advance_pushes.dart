@@ -32,6 +32,19 @@ bool isAdvanceBookingPush(Map<String, dynamic> data) {
       type.startsWith('advance_booking_drv_');
 }
 
+/// The ride [data] says the driver no longer holds (released, cancelled,
+/// taken back), whose phone reminders must go; null for any other push.
+String? advancePushDroppedRide(Map<String, dynamic> data) {
+  if (!isAdvanceBookingPush(data)) return null;
+  final type = data['type']?.toString() ?? '';
+  if (_pushesKeepingRide.contains(type) ||
+      type.startsWith('advance_booking_drv_')) {
+    return null;
+  }
+  final id = data['job_id']?.toString().trim() ?? '';
+  return id.isEmpty ? null : id;
+}
+
 /// The ride to highlight in "งานของฉัน" for [data]: its `job_id` when the
 /// ride is still the driver's, null when the push says it left them.
 String? advancePushHighlight(Map<String, dynamic> data) {

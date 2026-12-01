@@ -71,7 +71,7 @@ void invalidateAdvanceLists(WidgetRef ref) {
 }
 
 /// Design 1A: the number on the home menu's "งานจองล่วงหน้า" circle — rides
-/// on the board this driver can claim now (no clash). 0 while the switch is
+/// on the board this driver can claim now (no clash, not cash_blocked). 0 while the switch is
 /// off, the driver can't use the board, or anything fails: no badge then.
 final advanceBoardCountProvider = FutureProvider.autoDispose<int>((ref) async {
   if (!await ref.watch(advanceBookingEnabledProvider.future)) return 0;
@@ -79,7 +79,7 @@ final advanceBoardCountProvider = FutureProvider.autoDispose<int>((ref) async {
     final eligibility = await ref.watch(advanceEligibilityProvider.future);
     if (!eligibility.eligible) return 0;
     final rides = await ref.watch(advanceBoardProvider(null).future);
-    return rides.where((r) => !r.conflict).length;
+    return rides.where((r) => !r.conflict && !r.cashBlocked).length;
   } catch (_) {
     return 0;
   }

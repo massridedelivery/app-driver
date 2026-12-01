@@ -1,3 +1,4 @@
+import 'package:massdrive/common/widgets/job/customer_note_box.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -433,6 +434,7 @@ class _JobLiveViewState extends ConsumerState<_JobLiveView> {
                           _buildNextStop(),
                           const SizedBox(height: 8),
                           _buildThenLine(),
+                          _buildCustomerNote(),
                           const SizedBox(height: 10),
                           _buildPassengerInfo(),
                           _buildAdvanceNoShow(),
@@ -777,6 +779,20 @@ class _JobLiveViewState extends ConsumerState<_JobLiveView> {
       address: (toDropoff ? job?.dropoffAddress : job?.pickupAddress) ?? '',
       toDropoff: toDropoff,
       facts: facts,
+    );
+  }
+
+  /// The customer's note to the driver (BE v1.6.26: where to meet,
+  /// luggage…) until the passenger is picked up; nothing without one.
+  Widget _buildCustomerNote() {
+    final note = ref.watch(incomingJobControllerProvider).currentJob?.note;
+    if (_currentState == JobLiveState.headingToDropoff ||
+        CustomerNoteBox.textOf(note) == null) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: CustomerNoteBox(note: note),
     );
   }
 

@@ -29,6 +29,8 @@ class AdvanceRide {
     this.earnings,
     this.rules,
     this.conflict = false,
+    this.cashBlocked = false,
+    this.note,
     this.reservedAt,
   });
 
@@ -70,6 +72,16 @@ class AdvanceRide {
   /// claimable.
   final bool conflict;
 
+  /// A cash ride while the driver's wallet is below the cash-job floor
+  /// (BE v1.6.26): the board shows it greyed, a claim is refused
+  /// (CASH_JOBS_BLOCKED), and a held one goes to another driver at
+  /// set_off_by, free, unless the driver tops up.
+  final bool cashBlocked;
+
+  /// The customer's note to the driver (where to meet, luggage…), up to 200
+  /// characters; null when there is none. Plain text.
+  final String? note;
+
   /// When the driver claimed it (mine).
   final DateTime? reservedAt;
 
@@ -109,6 +121,8 @@ class AdvanceRide {
           ? AdvanceRules.fromJson(Map<String, dynamic>.from(rules))
           : null,
       conflict: j['conflict'] == true,
+      cashBlocked: j['cash_blocked'] == true,
+      note: _str(j['note']),
       reservedAt: parseAdvanceTime(j['reserved_at']),
     );
   }
@@ -147,6 +161,7 @@ class AdvanceRules {
     this.setOffFrom,
     this.setOffBy,
     this.waitMinutes = 0,
+    this.claimGraceMinutes = 0,
   });
 
   /// Giving the ride back is free until then.
@@ -165,12 +180,18 @@ class AdvanceRules {
   /// How long to wait at the pickup before "ลูกค้าไม่มา" (45 at airports).
   final int waitMinutes;
 
+  /// A ride claimed from the board may be given back free for this long
+  /// after the claim (BE v1.6.26, default 5; 0: none). On a held ride
+  /// [freeReleaseUntil] already includes it; on a board ride it doesn't.
+  final int claimGraceMinutes;
+
   factory AdvanceRules.fromJson(Map<String, dynamic> j) => AdvanceRules(
     freeReleaseUntil: parseAdvanceTime(j['free_release_until']),
     lateReleaseFee: _num(j['late_release_fee']),
     setOffFrom: parseAdvanceTime(j['set_off_from']),
     setOffBy: parseAdvanceTime(j['set_off_by']),
     waitMinutes: _num(j['wait_minutes']).round(),
+    claimGraceMinutes: _num(j['claim_grace_minutes']).round(),
   );
 }
 
@@ -274,21 +295,31 @@ String releaseLine(AdvanceRules rules, DateTime now, {required bool held}) {
         ? 'คืนตอนนี้มีค่าปรับ ${formatBaht(t.fee)}'
         : 'คืนตอนนี้ไม่มีค่าปรับ แต่นับเป็นการคืนงานช้า';
   }
+  final grace = rules.claimGraceMinutes;
+  if (grace > 0) {
+    return 'คืนฟรีได้ภายใน $grace นาทีหลังรับ · หลังจากนั้น'
+        '${t.chargesFee ? 'ค่าปรับ ${formatBaht(t.fee)}' : 'นับเป็นการคืนงานช้า'}';
+  }
   return t.chargesFee
       ? 'รับแล้วคืนไม่ได้ฟรี · คืนมีค่าปรับ ${formatBaht(t.fee)}'
       : 'รับแล้วคืนไม่ได้ฟรี · คืนแล้วนับเป็นการคืนงานช้า';
 }
 
 /// The claim dialog's warning when the free-release time has already
-/// passed (design 3A); null while a claim could still be given back free.
+/// passed (design 3A, wording from BE v1.6.26); null while a claim could
+/// still be given back free. With rules.claim_grace_minutes the first
+/// minutes after the claim stay free.
 String? claimLateNote(AdvanceRules? rules, DateTime now) {
   final t = releaseTermsAt(rules, now);
   if (t.free) return null;
-  return t.chargesFee
-      ? 'เลยเวลาคืนฟรีแล้ว รับงานนี้แล้วถ้าคืนจะหักค่าปรับ '
-            '${formatBaht(t.fee)} และนับเป็นการคืนงานช้า'
-      : 'เลยเวลาคืนฟรีแล้ว รับงานนี้แล้วถ้าคืนจะนับเป็นการคืนงานช้า '
-            '(ไม่มีค่าปรับ)';
+  final grace = rules?.claimGraceMinutes ?? 0;
+  final cost = t.chargesFee
+      ? 'เสียค่าปรับ ${formatBaht(t.fee)} และนับเป็นการคืนงานช้า'
+      : 'นับเป็นการคืนงานช้า (ไม่มีค่าปรับ)';
+  return grace > 0
+      ? 'งานนี้ใกล้เวลารับแล้ว คืนงานได้ฟรีภายใน $grace นาทีหลังรับ '
+            'หลังจากนั้น$cost'
+      : 'งานนี้ใกล้เวลารับแล้ว ถ้ารับแล้วคืนงานจะ$cost';
 }
 
 ReleaseTerms releaseTermsAt(AdvanceRules? rules, DateTime now) {

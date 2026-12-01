@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:massdrive/common/widgets/job/customer_note_box.dart';
 import 'package:massdrive/core/constants/app_colors.dart';
 import 'package:massdrive/core/constants/app_typography.dart';
 import 'package:massdrive/core/theme/app_palette.dart';
@@ -9,7 +10,9 @@ import 'package:massdrive/features/history/domain/models/trip_history_rows.dart'
 
 /// One ride booked ahead: pickup time (Bangkok), the two addresses, the
 /// distances, the estimated net pay, how the customer pays and — at an
-/// airport — the flight. Greyed when it clashes with a ride already held.
+/// airport — the flight — and the customer's note. Greyed when it clashes
+/// with a ride already held, or (on the board) when it is a cash ride the
+/// driver's wallet can't take; the footer stays usable.
 class AdvanceRideCard extends StatelessWidget {
   const AdvanceRideCard({
     super.key,
@@ -17,6 +20,7 @@ class AdvanceRideCard extends StatelessWidget {
     required this.now,
     this.footer,
     this.highlighted = false,
+    this.dimCashBlocked = true,
   });
 
   final AdvanceRide ride;
@@ -28,9 +32,14 @@ class AdvanceRideCard extends StatelessWidget {
   /// Rules lines and buttons under the ride.
   final Widget? footer;
 
+  /// Grey a cash_blocked ride (the board). "งานของฉัน" keeps it readable and
+  /// warns instead.
+  final bool dimCashBlocked;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final dimmed = ride.conflict || (ride.cashBlocked && dimCashBlocked);
     final pay = paymentMethodLabel(ride.paymentMethod);
     final facts = [
       if (ride.distanceKm > 0) 'ระยะทาง ${_km(ride.distanceKm)}',
@@ -56,113 +65,150 @@ class AdvanceRideCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (highlighted)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text(
-                'งานจากการแจ้งเตือน',
-                style: AppTypography.caption5.copyWith(
-                  color: AppColors.foundationOrange700,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'รับ ${formatBangkokDayTime(ride.scheduledAt, now)}',
-                      style: AppTypography.heading6.copyWith(
-                        color: p.textPrimary,
-                      ),
-                    ),
-                    if (ride.vehicleType.isNotEmpty || pay.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          [
-                            if (ride.vehicleType.isNotEmpty) ride.vehicleType,
-                            if (pay.isNotEmpty) 'ชำระ $pay',
-                          ].join(' · '),
-                          style: AppTypography.caption5.copyWith(
-                            color: p.textSecondary,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (ride.earnings != null)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      formatBaht(ride.earnings!.net),
-                      style: AppTypography.heading5.copyWith(
-                        color: AppColors.foundationMint600,
+          Opacity(
+            opacity: dimmed ? 0.5 : 1,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (highlighted)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      'งานจากการแจ้งเตือน',
+                      style: AppTypography.caption5.copyWith(
+                        color: AppColors.foundationOrange700,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    Text(
-                      'รายได้สุทธิโดยประมาณ',
-                      style: AppTypography.caption5.copyWith(
-                        color: p.textSecondary,
+                  ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'รับ ${formatBangkokDayTime(ride.scheduledAt, now)}',
+                            style: AppTypography.heading6.copyWith(
+                              color: p.textPrimary,
+                            ),
+                          ),
+                          if (ride.vehicleType.isNotEmpty || pay.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(
+                                [
+                                  if (ride.vehicleType.isNotEmpty)
+                                    ride.vehicleType,
+                                  if (pay.isNotEmpty) 'ชำระ $pay',
+                                ].join(' · '),
+                                style: AppTypography.caption5.copyWith(
+                                  color: p.textSecondary,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
+                    if (ride.earnings != null)
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            formatBaht(ride.earnings!.net),
+                            style: AppTypography.heading5.copyWith(
+                              color: AppColors.foundationMint600,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            'รายได้สุทธิโดยประมาณ',
+                            style: AppTypography.caption5.copyWith(
+                              color: p.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
                   ],
                 ),
-            ],
-          ),
-          if (ride.flightNumber != null) ...[
-            const SizedBox(height: 8),
-            _FlightChip(flight: ride.flightNumber!),
-          ],
-          const SizedBox(height: 10),
-          _Stop(
-            color: AppColors.foundationMint600,
-            label: 'รับ',
-            address: ride.pickupAddress,
-          ),
-          const SizedBox(height: 6),
-          _Stop(
-            color: AppColors.foundationRed600,
-            label: 'ส่ง',
-            address: ride.dropoffAddress,
-          ),
-          if (facts.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              facts,
-              style: AppTypography.caption5.copyWith(color: p.textSecondary),
-            ),
-          ],
-          if (ride.conflict) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Icon(Icons.event_busy, size: 16, color: p.textSecondary),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'เวลาชนกับงานที่คุณรับไว้แล้ว',
+                if (ride.flightNumber != null) ...[
+                  const SizedBox(height: 8),
+                  _FlightChip(flight: ride.flightNumber!),
+                ],
+                const SizedBox(height: 10),
+                _Stop(
+                  color: AppColors.foundationMint600,
+                  label: 'รับ',
+                  address: ride.pickupAddress,
+                ),
+                const SizedBox(height: 6),
+                _Stop(
+                  color: AppColors.foundationRed600,
+                  label: 'ส่ง',
+                  address: ride.dropoffAddress,
+                ),
+                if (facts.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    facts,
                     style: AppTypography.caption5.copyWith(
                       color: p.textSecondary,
-                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                ),
+                ],
+                if (ride.conflict) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(Icons.event_busy, size: 16, color: p.textSecondary),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'เวลาชนกับงานที่คุณรับไว้แล้ว',
+                          style: AppTypography.caption5.copyWith(
+                            color: p.textSecondary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (ride.cashBlocked) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.account_balance_wallet_outlined,
+                        size: 16,
+                        color: AppColors.foundationOrange700,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'งานเงินสด · ยอดในกระเป๋าต่ำกว่าเกณฑ์รับงานเงินสด',
+                          style: AppTypography.caption5.copyWith(
+                            color: AppColors.foundationOrange700,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (CustomerNoteBox.textOf(ride.note) != null) ...[
+                  const SizedBox(height: 8),
+                  CustomerNoteBox(note: ride.note, dense: true),
+                ],
               ],
             ),
-          ],
+          ),
           if (footer != null) ...[const SizedBox(height: 10), footer!],
         ],
       ),
     );
-    return ride.conflict ? Opacity(opacity: 0.5, child: card) : card;
+    return card;
   }
 
   static String _km(double km) => '${km.toStringAsFixed(1)} กม.';

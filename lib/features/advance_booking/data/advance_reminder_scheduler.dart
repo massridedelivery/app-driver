@@ -21,6 +21,20 @@ class AdvanceReminderScheduler {
   /// Logging out: no reminders for a driver who is no longer signed in.
   static Future<void> cancelAll() => sync(const []);
 
+  /// [jobId] is no longer the driver's to set off for ("กำลังไป" done, or a
+  /// push saying it was released, cancelled or taken back): its reminders
+  /// go now, without waiting for the next read of "งานของฉัน".
+  static Future<void> cancelFor(String jobId) => _last = _last.then((_) async {
+    try {
+      final plugin = FlutterLocalNotificationsPlugin();
+      for (final kind in AdvanceReminderKind.values) {
+        await plugin.cancel(id: advanceReminderId(jobId, kind));
+      }
+    } catch (e) {
+      if (kDebugMode) debugPrint('AdvanceReminderScheduler: $e');
+    }
+  });
+
   static Future<void> _sync(List<AdvanceRide> held, DateTime now) async {
     try {
       final plugin = FlutterLocalNotificationsPlugin();

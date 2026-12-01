@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:massdrive/core/constants/app_colors.dart';
 import 'package:massdrive/core/constants/app_routes.dart';
+import 'package:massdrive/features/advance_booking/data/advance_reminder_scheduler.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_errors.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_reminders.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_ride.dart';
@@ -54,9 +57,9 @@ Future<void> startAdvanceRide(
   void Function(bool busy)? onBusy,
 }) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
-  void toast(String text) => messenger
+  void toast(String text, {SnackBarAction? action}) => messenger
     ?..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+    ..showSnackBar(SnackBar(content: Text(text), action: action));
   final deadline = formatBangkokTime(advanceSetOffBy(ride));
 
   if (await _onAnotherJob(ride.id)) {
@@ -120,12 +123,28 @@ Future<void> startAdvanceRide(
       }
     }
     await ref.read(advanceBookingApiProvider).start(ride.id);
-    // The ride is live now and has left "งานของฉัน".
+    // The ride is live now and has left "งานของฉัน", with its reminders.
+    unawaited(AdvanceReminderScheduler.cancelFor(ride.id));
     invalidateAdvanceLists(ref);
     final opened = await openStartedAdvanceRide(ref, ride.id);
     if (!opened) toast('เริ่มงานแล้ว ดูงานได้ที่หน้าหลัก');
   } catch (e) {
-    toast(advanceErrorMessage(e, ride: ride));
+    // NOT_YOUR_RIDE here: the overdue release came first and the ride went
+    // to another driver (the advance_job_released push says why). No retry.
+    final handedOn = e is AdvanceBookingException && e.code == 'NOT_YOUR_RIDE';
+    final wallet =
+        e is AdvanceBookingException && e.reason == 'CASH_JOBS_BLOCKED';
+    toast(
+      handedOn ? rideHandedOnText : advanceErrorMessage(e, ride: ride),
+      action: wallet
+          ? SnackBarAction(
+              label: 'เติมเงิน',
+              onPressed: () =>
+                  AppRouter.router.push(AppRoutes.creditWalletNamedPage),
+            )
+          : null,
+    );
+    if (handedOn) unawaited(AdvanceReminderScheduler.cancelFor(ride.id));
     if (e is AdvanceBookingException && (e.staleRide || e.boardClosed)) {
       invalidateAdvanceLists(ref);
     }

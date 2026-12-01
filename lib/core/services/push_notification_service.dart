@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:massdrive/features/referral/domain/driver_referral.dart';
+import 'package:massdrive/features/advance_booking/data/advance_reminder_scheduler.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_pushes.dart';
 import 'package:massdrive/features/call/data/call_pushes.dart';
 import 'package:massdrive/features/call/data/callkit_system_ui.dart';
@@ -178,6 +181,11 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     } catch (e) {
       debugPrint('FCM(bg): call push failed: $e');
     }
+  }
+  // A ride booked ahead released, cancelled or taken back while the app is
+  // closed: its phone reminders must not ring for a ride no longer held.
+  if (advancePushDroppedRide(message.data) case final jobId?) {
+    await AdvanceReminderScheduler.cancelFor(jobId);
   }
   // This isolate never runs main(), so GetStorage needs its own init before
   // FcmDebugLog (backed by GetStorage) can persist an entry here.
@@ -372,6 +380,9 @@ class PushNotificationService {
     // unassigned): the board and "งานของฉัน" re-read.
     if (isAdvanceBookingPush(message.data)) {
       AdvanceBookingUpdates.instance.notifyChanged();
+      if (advancePushDroppedRide(message.data) case final jobId?) {
+        unawaited(AdvanceReminderScheduler.cancelFor(jobId));
+      }
     }
     // Driver loans: a decision or the morning notice — open loan screens
     // and the profile row re-read.
