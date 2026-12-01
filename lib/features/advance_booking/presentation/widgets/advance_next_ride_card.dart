@@ -13,9 +13,9 @@ import 'package:massdrive/features/advance_booking/presentation/advance_start.da
 
 /// Home, at the top of the screen under the status bar (design 8.1B): the
 /// next ride booked ahead that the driver holds, and when to press
-/// "กำลังไป". Before that a quiet card that opens the ride's page; once it is
-/// open (design 8B) an orange card with "ดูงาน" (the ride's page, 4.1E) and
-/// "กำลังไป" itself, since missing it gives the ride away with the
+/// "กำลังไป". Before that a quiet card that opens "งานของฉัน" with the ride
+/// marked; once it is open (design 8B) an orange card with "ดูงาน" (the same
+/// list) and "กำลังไป" itself, since missing it gives the ride away with the
 /// late-release fee. Nothing when the driver holds none.
 class AdvanceNextRideCard extends ConsumerStatefulWidget {
   const AdvanceNextRideCard({super.key});
