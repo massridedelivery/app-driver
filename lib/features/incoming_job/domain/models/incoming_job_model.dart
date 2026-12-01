@@ -73,6 +73,9 @@ sealed class IncomingJobModel with _$IncomingJobModel {
     @JsonKey(name: 'surge_active') @Default(false) bool surgeActive,
     @JsonKey(name: 'is_scheduled') @Default(false) bool isScheduled,
     @JsonKey(name: 'scheduled_at') String? scheduledAt,
+    // The customer's note to the driver (BE v1.6.26): plain text, up to 200
+    // characters; left out when there is none.
+    @JsonKey(name: 'note') String? note,
 
     // Food Delivery fields
     @JsonKey(name: 'restaurant_name') String? restaurantName,

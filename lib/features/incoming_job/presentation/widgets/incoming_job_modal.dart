@@ -1,3 +1,4 @@
+import 'package:massdrive/common/widgets/job/customer_note_box.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -182,6 +183,11 @@ class _IncomingJobModalState extends ConsumerState<IncomingJobModal> {
                 ),
               ],
             ),
+            // The customer's note to the driver (BE v1.6.26), plain text.
+            if (CustomerNoteBox.textOf(job.note) != null) ...[
+              const SizedBox(height: 8),
+              CustomerNoteBox(note: job.note, dense: true),
+            ],
             // The customer's earlier cancel fee rides on this job (BE PR #15):
             // collected for the company, not the driver's income.
             if (job.priorCancelFeeLine case final line?) ...[

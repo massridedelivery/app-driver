@@ -63,7 +63,7 @@ void main() {
   group('claim dialog (3A)', () {
     test('past the free time: a warning, never a time already gone', () {
       final note = claimLateNote(pastFree, now)!;
-      expect(note, contains('เลยเวลาคืนฟรีแล้ว'));
+      expect(note, startsWith('งานนี้ใกล้เวลารับแล้ว'));
       expect(note, contains('฿60'));
       expect(note, isNot(contains('05:27')));
     });

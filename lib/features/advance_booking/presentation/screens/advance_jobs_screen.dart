@@ -84,12 +84,23 @@ class _AdvanceJobsScreenState extends ConsumerState<AdvanceJobsScreen>
     _tabs.animateTo(AdvanceJobsTab.mine.index);
   }
 
-  void _toast(String text) {
+  void _toast(String text, {SnackBarAction? action}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(SnackBar(content: Text(text), action: action));
   }
+
+  /// An error's text, with "เติมเงิน" when the wallet is what's missing.
+  void _toastError(Object e, AdvanceRide ride) => _toast(
+    advanceErrorMessage(e, ride: ride),
+    action: e is AdvanceBookingException && e.code == 'CASH_JOBS_BLOCKED'
+        ? SnackBarAction(
+            label: 'เติมเงิน',
+            onPressed: () => context.push(AppRoutes.creditWalletNamedPage),
+          )
+        : null,
+  );
 
   /// A refusal that means the lists or the eligibility are out of date.
   void _afterError(Object e) {
@@ -111,7 +122,7 @@ class _AdvanceJobsScreenState extends ConsumerState<AdvanceJobsScreen>
       _toast('รับงานแล้ว · ดูได้ที่ "งานของฉัน"');
       _tabs.animateTo(AdvanceJobsTab.mine.index);
     } catch (e) {
-      _toast(advanceErrorMessage(e, ride: ride));
+      _toastError(e, ride);
       _afterError(e);
     }
   }
@@ -145,7 +156,7 @@ class _AdvanceJobsScreenState extends ConsumerState<AdvanceJobsScreen>
       }
       _toast(out.message);
     } catch (e) {
-      _toast(advanceErrorMessage(e, ride: ride));
+      _toastError(e, ride);
       _afterError(e);
     }
   }
@@ -342,10 +353,19 @@ class _BoardTabState extends ConsumerState<_BoardTab>
             _RulesLines(rules: rules, now: widget.now, held: false),
           const SizedBox(height: 8),
           FilledButton(
-            onPressed: ride.conflict ? null : () => widget.onClaim(ride),
+            onPressed: ride.conflict || ride.cashBlocked
+                ? null
+                : () => widget.onClaim(ride),
             style: _filled(context, AppColors.foundationOrange700),
-            child: Text(ride.conflict ? 'เวลาชนกับงานที่รับไว้' : 'รับงานนี้'),
+            child: Text(
+              ride.conflict
+                  ? 'เวลาชนกับงานที่รับไว้'
+                  : ride.cashBlocked
+                  ? cashJobsBlockedText
+                  : 'รับงานนี้',
+            ),
           ),
+          if (ride.cashBlocked && !ride.conflict) const _TopUpButton(),
         ],
       ),
     );
@@ -599,10 +619,24 @@ class _MineTabState extends ConsumerState<_MineTab> {
       ride: ride,
       now: now,
       highlighted: marked,
+      // A held cash ride stays readable; the footer says what to do.
+      dimCashBlocked: false,
       footer: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (rules != null) _RulesLines(rules: rules, now: now, held: true),
+          if (ride.cashBlocked) ...[
+            const SizedBox(height: 4),
+            Text(
+              'เติมเงินก่อนกด "กำลังไป" ถ้ายอดยังไม่ถึงเกณฑ์ตอนถึงเวลา '
+              'งานจะถูกส่งต่อให้คนอื่น (ไม่มีค่าปรับ)',
+              style: AppTypography.caption5.copyWith(
+                color: _Tone.warn(context),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const _TopUpButton(),
+          ],
           const SizedBox(height: 4),
           Text(
             startHint(rules, now),
@@ -965,4 +999,22 @@ class _ReleaseSheet extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "เติมเงิน": the credit wallet, where the driver tops up (cash_blocked).
+class _TopUpButton extends StatelessWidget {
+  const _TopUpButton();
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerRight,
+    child: TextButton.icon(
+      onPressed: () => context.push(AppRoutes.creditWalletNamedPage),
+      icon: const Icon(Icons.add_card_rounded, size: 18),
+      label: const Text('เติมเงิน'),
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.foundationOrange700,
+      ),
+    ),
+  );
 }
