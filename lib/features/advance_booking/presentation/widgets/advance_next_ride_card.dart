@@ -93,7 +93,9 @@ class _AdvanceNextRideCardState extends ConsumerState<AdvanceNextRideCard>
               const SizedBox(height: 10),
               Row(
                 children: [
+                  // Design 8B: "ดูงาน" 2 : 3 "กำลังไป".
                   Expanded(
+                    flex: 2,
                     child: OutlinedButton(
                       onPressed: open,
                       style: OutlinedButton.styleFrom(
@@ -101,12 +103,12 @@ class _AdvanceNextRideCardState extends ConsumerState<AdvanceNextRideCard>
                         side: const BorderSide(color: Colors.white70),
                         minimumSize: const Size.fromHeight(40),
                       ),
-                      child: const Text('ดูงาน'),
+                      child: const Text('ดูงาน', maxLines: 1, softWrap: false),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    flex: 7,
+                    flex: 3,
                     child: FilledButton(
                       key: const ValueKey('advance-next-ride-start'),
                       onPressed: _starting
