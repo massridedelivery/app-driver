@@ -44,6 +44,7 @@ import 'package:massdrive/features/document_registration/presentation/controller
 import 'package:massdrive/features/profile/presentation/controllers/profile_controller.dart';
 import 'package:massdrive/features/setting/presentation/screens/setting_screen.dart';
 import 'package:massdrive/features/advance_booking/presentation/advance_booking_providers.dart';
+import 'package:massdrive/features/advance_booking/presentation/widgets/advance_count_badge.dart';
 import 'package:shimmer/shimmer.dart';
 
 class OnlineStatusState {
@@ -888,12 +889,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   ref.watch(advanceBookingEnabledProvider).asData?.value ??
                   false;
               if (!on) return const SizedBox.shrink();
+              final count =
+                  ref.watch(advanceBoardCountProvider).asData?.value ?? 0;
               return _circleMenu(
                 Icons.event_available,
                 'งานจองล่วงหน้า',
                 () => context.push(
                   '${AppRoutes.advanceJobsNamedPage}?tab=board',
                 ),
+                badge: count > 0 ? AdvanceCountBadge(count: count) : null,
               );
             },
           ),

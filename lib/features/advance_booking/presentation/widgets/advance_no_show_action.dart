@@ -126,6 +126,7 @@ class _AdvanceNoShowActionState extends ConsumerState<AdvanceNoShowAction> {
             onPressed: () => Navigator.of(d).pop(true),
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.foundationRed700,
+              foregroundColor: Colors.white,
             ),
             child: const Text('ยืนยัน ลูกค้าไม่มา'),
           ),
@@ -161,36 +162,44 @@ class _AdvanceNoShowActionState extends ConsumerState<AdvanceNoShowAction> {
   Widget build(BuildContext context) {
     final ride = _ride;
     if (ride == null) return const SizedBox.shrink();
-    if (!_isOpen(ride)) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text(
-          ride.waitingHint(arrivedFallback: _arrivedLocally),
-          textAlign: TextAlign.center,
-          style: AppTypography.caption5.copyWith(
-            color: context.palette.textSecondary,
-          ),
-        ),
-      );
-    }
+    final p = context.palette;
+    final open = _isOpen(ride);
+    // Design 7A: the wait and when the button opens, with the button shown
+    // faded until then.
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: OutlinedButton.icon(
-        onPressed: _sending ? null : _report,
-        icon: _sending
-            ? const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Icon(Icons.person_off_outlined),
-        label: const Text('ลูกค้าไม่มา'),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.foundationRed700,
-          side: const BorderSide(color: AppColors.foundationRed700),
-          minimumSize: const Size.fromHeight(44),
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!open) ...[
+            Text(
+              ride.waitingHint(arrivedFallback: _arrivedLocally),
+              textAlign: TextAlign.center,
+              style: AppTypography.caption5.copyWith(color: p.textSecondary),
+            ),
+            const SizedBox(height: 6),
+          ],
+          _button(open, p),
+        ],
       ),
     );
   }
+
+  Widget _button(bool open, AppPalette p) => OutlinedButton.icon(
+    onPressed: !open || _sending ? null : _report,
+    icon: _sending
+        ? const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : const Icon(Icons.person_off_outlined),
+    label: const Text('ลูกค้าไม่มา'),
+    style: OutlinedButton.styleFrom(
+      foregroundColor: AppColors.foundationRed700,
+      disabledForegroundColor: p.textTertiary,
+      side: BorderSide(color: open ? AppColors.foundationRed700 : p.border),
+      minimumSize: const Size.fromHeight(44),
+    ),
+  );
 }

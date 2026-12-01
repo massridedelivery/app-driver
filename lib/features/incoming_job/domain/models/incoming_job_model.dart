@@ -102,6 +102,11 @@ sealed class IncomingJobModel with _$IncomingJobModel {
           commissionRate: driverCommissionRate,
         );
 
+  /// The pickup time of a ride booked for later (scheduled_job_offer); null
+  /// for a ride now or an unreadable time.
+  DateTime? get scheduledPickupAt =>
+      isScheduled ? DateTime.tryParse(scheduledAt ?? '')?.toUtc() : null;
+
   /// "งานจองล่วงหน้า · รับ 14:30 น. 12 พ.ย. 2569" for a ride booked for later
   /// (scheduled_job_offer, BE v1.6.26), in the phone's time zone; null for a
   /// ride now or an unreadable time.
