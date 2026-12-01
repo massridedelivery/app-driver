@@ -14,7 +14,16 @@ enum AdvanceReminderKind {
 
   /// [lastCallLead] before rules.set_off_by.
   lastCall,
+
+  /// Design 9B: 20:00 the evening before a morning pickup, to set an alarm.
+  eve,
 }
+
+/// The evening reminder rings at this Bangkok hour, the day before…
+const eveReminderHour = 20;
+
+/// …for a pickup before this Bangkok hour.
+const eveReminderMorningBefore = 10;
 
 /// How long before set_off_by the last call rings. Android may deliver an
 /// inexact alarm some minutes late; this leaves room for that.
@@ -65,7 +74,8 @@ int advanceReminderId(String jobId, AdvanceReminderKind kind) {
     h ^= unit;
     h = (h * 0x01000193) & 0xFFFFFFFF;
   }
-  return _idBase + (h % (_idSpan ~/ 2)) * 2 + kind.index;
+  final kinds = AdvanceReminderKind.values.length;
+  return _idBase + (h % (_idSpan ~/ kinds)) * kinds + kind.index;
 }
 
 /// When "กำลังไป" opens for [ride].
@@ -97,6 +107,32 @@ List<AdvanceReminder> planAdvanceReminders(
     final pickup = formatBangkokTime(ride.scheduledAt);
     final deadline = formatBangkokTime(by);
     final payload = advanceJobsLocationFor(ride.id);
+    // 20:00 Bangkok the day before (bangkokDay is that day's midnight as UTC
+    // fields; Bangkok is UTC+7).
+    final eve = bangkokDay(
+      ride.scheduledAt,
+    ).subtract(Duration(hours: 24 - eveReminderHour + 7));
+    if (toBangkok(ride.scheduledAt).hour < eveReminderMorningBefore &&
+        eve.isAfter(now) &&
+        eve.isBefore(from)) {
+      final route = ride.dropoffAddress.isEmpty
+          ? ride.pickupAddress
+          : '${ride.pickupAddress} → ${ride.dropoffAddress}';
+      out.add(
+        AdvanceReminder(
+          id: advanceReminderId(ride.id, AdvanceReminderKind.eve),
+          jobId: ride.id,
+          kind: AdvanceReminderKind.eve,
+          at: eve,
+          title: 'พรุ่งนี้มีงานจอง $pickup',
+          body:
+              '$route\n'
+              'กด "กำลังไป" ได้ตั้งแต่ ${formatBangkokTime(from)} '
+              'ตั้งนาฬิกาปลุกไว้ด้วย',
+          payload: payload,
+        ),
+      );
+    }
     if (from.isAfter(now)) {
       out.add(
         AdvanceReminder(
@@ -181,7 +217,8 @@ NextRideSummary? nextHeldRide(List<AdvanceRide> held, DateTime now) {
   return NextRideSummary(
     ride: ride,
     stage: NextRideStage.setOffOpen,
-    title: 'ถึงเวลากด "กำลังไป" · รับ ${formatBangkokTime(ride.scheduledAt)}',
+    title:
+        'งานจองรับ ${formatBangkokTime(ride.scheduledAt)} · ${ride.pickupAddress}',
     subtitle:
         'กดก่อน ${formatBangkokTime(by)} ไม่งั้น${missedSetOffCost(ride)}',
   );
