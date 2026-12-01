@@ -563,15 +563,15 @@ class _MineTabState extends ConsumerState<_MineTab> {
 
   DateTime get now => widget.now;
 
-  /// Bring the marked ride into view once it is laid out, and open its
-  /// page (design 4.1E: the home card's "ดูงาน" and a tapped push land on
-  /// it). A ride no longer in the list (released, cancelled, unassigned) is
-  /// simply not there.
+  /// Bring the marked ride into view once it is laid out (the home card
+  /// and a tapped push land here). Only the list: the ride's page opens
+  /// when the driver taps it. A ride no longer in the list (released,
+  /// cancelled, unassigned) is simply not there.
   void _scrollToHighlight(List<AdvanceRide> rides) {
     final id = widget.highlightJobId;
-    if (id == null || id == _scrolledTo) return;
-    final ride = rides.where((r) => r.id == id).firstOrNull;
-    if (ride == null) return;
+    if (id == null || id == _scrolledTo || !rides.any((r) => r.id == id)) {
+      return;
+    }
     _scrolledTo = id;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final ctx = _highlightKey.currentContext;
@@ -581,7 +581,6 @@ class _MineTabState extends ConsumerState<_MineTab> {
         alignment: 0.1,
         duration: const Duration(milliseconds: 300),
       );
-      if (mounted) widget.onOpen(ride);
     });
   }
 
