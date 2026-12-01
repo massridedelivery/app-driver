@@ -7,6 +7,7 @@ import 'package:massdrive/core/utils/baht.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_ride.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_time.dart';
 import 'package:massdrive/features/history/domain/models/trip_history_rows.dart';
+import 'package:massdrive/features/job_live/presentation/widgets/ride_flow_widgets.dart';
 
 /// One ride booked ahead: pickup time (Bangkok), the two addresses, the
 /// distances, the estimated net pay, how the customer pays and — at an
@@ -45,10 +46,8 @@ class AdvanceRideCard extends StatelessWidget {
         ? AppColors.foundationOrange400
         : AppColors.foundationOrange800;
     final pay = paymentMethodLabel(ride.paymentMethod);
+    // The distances sit under each stop, like the ride offer.
     final facts = [
-      if (ride.distanceKm > 0) 'ระยะทาง ${_km(ride.distanceKm)}',
-      if (ride.distanceFromYouKm != null)
-        'ห่างคุณ ${_km(ride.distanceFromYouKm!)}',
       if (ride.durationMin > 0) 'ประมาณ ${ride.durationMin.round()} นาที',
     ].join(' · ');
     final card = Container(
@@ -141,16 +140,30 @@ class AdvanceRideCard extends StatelessWidget {
                   _FlightChip(flight: ride.flightNumber!),
                 ],
                 const SizedBox(height: 10),
-                _Stop(
-                  color: AppColors.foundationMint600,
-                  label: 'รับ',
-                  address: ride.pickupAddress,
-                ),
-                const SizedBox(height: 6),
-                _Stop(
-                  color: AppColors.foundationRed600,
-                  label: 'ส่ง',
-                  address: ride.dropoffAddress,
+                // The same pins and connector as the ride offer and the trip.
+                RideStopsTimeline(
+                  stops: [
+                    RideStop(
+                      address: ride.pickupAddress.isEmpty
+                          ? '-'
+                          : ride.pickupAddress,
+                      sub: ride.distanceFromYouKm == null
+                          ? ''
+                          : '${_km(ride.distanceFromYouKm!)} จากคุณ',
+                      isPickup: true,
+                      state: RideStopState.current,
+                    ),
+                    RideStop(
+                      address: ride.dropoffAddress.isEmpty
+                          ? '-'
+                          : ride.dropoffAddress,
+                      sub: ride.distanceKm > 0
+                          ? '${_km(ride.distanceKm)} ทั้งเที่ยว'
+                          : '',
+                      isPickup: false,
+                      state: RideStopState.current,
+                    ),
+                  ],
                 ),
                 if (facts.isNotEmpty) ...[
                   const SizedBox(height: 8),
@@ -216,48 +229,6 @@ class AdvanceRideCard extends StatelessWidget {
   }
 
   static String _km(double km) => '${km.toStringAsFixed(1)} กม.';
-}
-
-class _Stop extends StatelessWidget {
-  const _Stop({
-    required this.color,
-    required this.label,
-    required this.address,
-  });
-
-  final Color color;
-  final String label;
-  final String address;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 3),
-          child: Icon(Icons.location_on, size: 16, color: color),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          '$label  ',
-          style: AppTypography.caption4.copyWith(
-            color: p.textSecondary,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        Expanded(
-          child: Text(
-            address.isEmpty ? '-' : address,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.caption3.copyWith(color: p.textPrimary),
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 class _FlightChip extends StatelessWidget {
