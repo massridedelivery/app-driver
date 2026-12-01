@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:massdrive/core/theme/app_palette.dart';
+import 'package:massdrive/features/advance_booking/presentation/widgets/scheduled_offer_band.dart';
 import 'package:massdrive/features/history/domain/models/trip_history_rows.dart';
 import 'package:massdrive/features/job_live/presentation/widgets/ride_flow_widgets.dart';
 import 'package:massdrive/core/constants/app_typography.dart';
@@ -129,6 +130,11 @@ class _IncomingJobModalState extends ConsumerState<IncomingJobModal> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // A ride booked for later (design 6B): when to be at the pickup.
+            if (job.scheduledPickupAt case final at?) ...[
+              ScheduledOfferBand(at: at),
+              const SizedBox(height: 12),
+            ],
             // Design 2: vehicle + payment · trip km on the left, the driver's
             // net (driver_net — never what the passenger pays) on the right.
             Row(
@@ -159,15 +165,6 @@ class _IncomingJobModalState extends ConsumerState<IncomingJobModal> {
                 ),
               ],
             ),
-            // A ride booked for later: when to be at the pickup.
-            if (job.scheduledPickupLine case final pickupAt?) ...[
-              const SizedBox(height: 8),
-              Text(
-                pickupAt,
-                key: const ValueKey('scheduled-pickup'),
-                style: AppTypography.caption4.copyWith(color: p.textPrimary),
-              ),
-            ],
             Divider(height: 20, color: card.line),
             RideStopsTimeline(
               stops: [

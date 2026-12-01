@@ -163,6 +163,7 @@ class _AdvanceJobsScreenState extends ConsumerState<AdvanceJobsScreen>
           ),
           FilledButton(
             onPressed: () => Navigator.of(d).pop(true),
+            style: _filled(context, AppColors.foundationGreen700),
             child: const Text('กำลังไป'),
           ),
         ],
@@ -361,13 +362,12 @@ class _BoardTabState extends ConsumerState<_BoardTab>
       footer: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (rules != null) _RulesLines(rules: rules, now: widget.now),
+          if (rules != null)
+            _RulesLines(rules: rules, now: widget.now, held: false),
           const SizedBox(height: 8),
           FilledButton(
             onPressed: ride.conflict ? null : () => widget.onClaim(ride),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.foundationOrange700,
-            ),
+            style: _filled(context, AppColors.foundationOrange700),
             child: Text(ride.conflict ? 'เวลาชนกับงานที่รับไว้' : 'รับงานนี้'),
           ),
         ],
@@ -626,14 +626,16 @@ class _MineTabState extends ConsumerState<_MineTab> {
       footer: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (rules != null) _RulesLines(rules: rules, now: now),
+          if (rules != null) _RulesLines(rules: rules, now: now, held: true),
           const SizedBox(height: 4),
           Text(
             startHint(rules, now),
             style: AppTypography.caption5.copyWith(
-              color: window == StartWindow.late
-                  ? AppColors.foundationRed700
-                  : p.textSecondary,
+              color: switch (window) {
+                StartWindow.open => _Tone.ok(context),
+                StartWindow.late => _Tone.bad(context),
+                StartWindow.notYet => p.textSecondary,
+              },
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -652,10 +654,8 @@ class _MineTabState extends ConsumerState<_MineTab> {
                   onPressed: window == StartWindow.notYet
                       ? null
                       : () => widget.onStart(ride),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.foundationMint600,
-                  ),
-                  child: const Text('กำลังไป'),
+                  style: _filled(context, AppColors.foundationGreen700),
+                  child: Text(startButtonLabel(rules, now)),
                 ),
               ),
             ],
@@ -668,30 +668,64 @@ class _MineTabState extends ConsumerState<_MineTab> {
 
 // ── Shared pieces ───────────────────────────────────────────────────────
 
-/// "คืนฟรีถึง 23 พ.ย. 01:30 น." or the late fee, and the wait at pickup.
+/// Filled buttons with white text on both themes (the dark theme's default
+/// on-primary is dark brown, hard to read on orange or green).
+ButtonStyle _filled(BuildContext context, Color background) =>
+    FilledButton.styleFrom(
+      backgroundColor: background,
+      foregroundColor: Colors.white,
+      disabledBackgroundColor: context.palette.surfaceAlt,
+      disabledForegroundColor: context.palette.textSecondary,
+    );
+
+/// Text colours that read on the card in both themes.
+abstract final class _Tone {
+  static bool _dark(BuildContext c) =>
+      Theme.of(c).brightness == Brightness.dark;
+
+  /// A cost ahead: giving the ride back is no longer free.
+  static Color warn(BuildContext c) =>
+      _dark(c) ? AppColors.foundationOrange400 : AppColors.foundationOrange800;
+
+  /// Good to go: free to give back, "กำลังไป" open.
+  static Color ok(BuildContext c) =>
+      _dark(c) ? AppColors.foundationGreen300 : AppColors.foundationGreen700;
+
+  /// Too late.
+  static Color bad(BuildContext c) =>
+      _dark(c) ? AppColors.foundationRed400 : AppColors.foundationRed700;
+}
+
+/// The release line ("คืนฟรีถึง …", or what giving it back costs) and the
+/// wait at pickup. [held]: the driver's own ride (design 4A); otherwise a
+/// board ride not claimed yet (design 2A).
 class _RulesLines extends StatelessWidget {
-  const _RulesLines({required this.rules, required this.now});
+  const _RulesLines({
+    required this.rules,
+    required this.now,
+    required this.held,
+  });
 
   final AdvanceRules rules;
   final DateTime now;
+  final bool held;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final terms = releaseTermsAt(rules, now);
-    final release = terms.free
-        ? (terms.freeUntil == null
-              ? 'คืนงานได้ฟรี'
-              : 'คืนฟรีถึง ${formatBangkokDateTime(terms.freeUntil!)}'
-                    '${terms.fee > 0 ? ' · หลังจากนั้นค่าปรับ ${formatBaht(terms.fee)}' : ''}')
-        : (terms.fee > 0
-              ? 'เลยเวลาคืนฟรีแล้ว · คืนตอนนี้ค่าปรับ ${formatBaht(terms.fee)}'
-              : 'เลยเวลาคืนฟรีแล้ว · ไม่มีค่าปรับ');
+    final free = releaseTermsAt(rules, now).free;
     final style = AppTypography.caption5.copyWith(color: p.textSecondary);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(release, style: style),
+        Text(
+          releaseLine(rules, now, held: held),
+          style: style.copyWith(
+            color: free
+                ? (held ? _Tone.ok(context) : p.textSecondary)
+                : _Tone.warn(context),
+          ),
+        ),
         if (rules.waitMinutes > 0)
           Text('รอผู้โดยสารที่จุดรับ ${rules.waitMinutes} นาที', style: style),
       ],
@@ -800,29 +834,86 @@ class _ClaimDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final rules = ride.rules;
     final now = DateTime.now();
-    final lines = [
-      'รับ ${formatBangkokDayTime(ride.scheduledAt, now)}',
-      if (ride.earnings != null)
-        'รายได้สุทธิโดยประมาณ ${formatBaht(ride.earnings!.net)}',
-      if (rules?.freeReleaseUntil != null)
-        'คืนฟรีได้ถึง ${formatBangkokDateTime(rules!.freeReleaseUntil!)}'
-            '${rules.lateReleaseFee > 0 ? ' หลังจากนั้นค่าปรับ ${formatBaht(rules.lateReleaseFee)}' : ''}',
-      if (rules?.setOffFrom != null && rules?.setOffBy != null)
-        'ต้องกด "กำลังไป" ระหว่าง ${formatBangkokTime(rules!.setOffFrom!)}'
-            '–${formatBangkokTime(rules.setOffBy!)} ไม่อย่างนั้นงานจะถูกส่งต่อและมีค่าปรับ',
-    ];
+    final body = AppTypography.caption3.copyWith(
+      color: p.textPrimary,
+      height: 1.5,
+    );
+    final late = claimLateNote(rules, now);
+    final route = [
+      ride.pickupAddress,
+      ride.dropoffAddress,
+    ].where((a) => a.isNotEmpty).join(' → ');
     return AlertDialog(
       title: const Text('รับงานจองนี้?'),
-      content: Text(lines.join('\n\n')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'รับ ${formatBangkokDayTime(ride.scheduledAt, now)}',
+            style: body.copyWith(fontWeight: FontWeight.w700),
+          ),
+          if (route.isNotEmpty)
+            Text(route, style: body.copyWith(color: p.textSecondary)),
+          if (ride.earnings != null) ...[
+            const SizedBox(height: 12),
+            Text.rich(
+              TextSpan(
+                text: 'รายได้สุทธิโดยประมาณ ',
+                children: [
+                  TextSpan(
+                    text: formatBaht(ride.earnings!.net),
+                    style: TextStyle(
+                      color: _Tone.ok(context),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              style: body,
+            ),
+          ],
+          const SizedBox(height: 12),
+          if (late != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.foundationOrange700.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                late,
+                key: const ValueKey('claim-late-note'),
+                style: body.copyWith(color: _Tone.warn(context)),
+              ),
+            )
+          else if (rules?.freeReleaseUntil != null)
+            Text(
+              'คืนฟรีได้ถึง ${formatBangkokDateTime(rules!.freeReleaseUntil!)}'
+              '${rules.lateReleaseFee > 0 ? ' หลังจากนั้นค่าปรับ ${formatBaht(rules.lateReleaseFee)}' : ''}',
+              style: body,
+            ),
+          if (rules?.setOffFrom != null && rules?.setOffBy != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              'ต้องกด "กำลังไป" ระหว่าง ${formatBangkokTime(rules!.setOffFrom!)}'
+              '–${formatBangkokTime(rules.setOffBy!)} ไม่อย่างนั้นงานจะถูกส่งต่อและมีค่าปรับ',
+              style: body,
+            ),
+          ],
+        ],
+      ),
       actions: [
-        TextButton(
+        OutlinedButton(
           onPressed: () => Navigator.of(context).pop(false),
           child: const Text('ยกเลิก'),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(true),
+          style: _filled(context, AppColors.foundationOrange700),
           child: const Text('รับงาน'),
         ),
       ],
@@ -856,8 +947,8 @@ class _ReleaseSheet extends StatelessWidget {
               terms.headline,
               style: AppTypography.caption2.copyWith(
                 color: terms.chargesFee
-                    ? AppColors.foundationRed700
-                    : AppColors.foundationMint600,
+                    ? _Tone.bad(context)
+                    : _Tone.ok(context),
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -877,8 +968,9 @@ class _ReleaseSheet extends StatelessWidget {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              style: FilledButton.styleFrom(
-                backgroundColor: terms.chargesFee
+              style: _filled(
+                context,
+                terms.chargesFee
                     ? AppColors.foundationRed700
                     : AppColors.foundationOrange700,
               ),

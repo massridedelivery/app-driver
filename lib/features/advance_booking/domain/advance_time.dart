@@ -61,3 +61,15 @@ String bangkokDateParam(DateTime day) {
   return '${b.year.toString().padLeft(4, '0')}-${_two(b.month)}-'
       '${_two(b.day)}';
 }
+
+/// "อีก 25 นาที" / "อีก 1 ชม. 5 นาที" until [at]; "ถึงเวลารับแล้ว" once
+/// it has come. Minutes round up, so a pickup 30 s away reads "อีก 1 นาที".
+String untilPickupLabel(DateTime at, DateTime now) {
+  final secs = at.difference(now).inSeconds;
+  if (secs <= 0) return 'ถึงเวลารับแล้ว';
+  final mins = (secs + 59) ~/ 60;
+  if (mins < 60) return 'อีก $mins นาที';
+  final h = mins ~/ 60;
+  final m = mins % 60;
+  return m == 0 ? 'อีก $h ชม.' : 'อีก $h ชม. $m นาที';
+}

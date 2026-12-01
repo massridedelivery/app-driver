@@ -259,6 +259,38 @@ class ReleaseTerms {
       chargesFee ? 'คืนงาน (ค่าปรับ ${formatBaht(fee)})' : 'คืนงาน';
 }
 
+/// The release line under a ride (design 2A / 4A). [held]: the driver's
+/// own ride ("งานของฉัน"); otherwise a board ride not claimed yet, where a
+/// free time already past means "once claimed, giving it back costs".
+String releaseLine(AdvanceRules rules, DateTime now, {required bool held}) {
+  final t = releaseTermsAt(rules, now);
+  if (t.free) {
+    if (t.freeUntil == null) return 'คืนงานได้ฟรี';
+    return 'คืนฟรีถึง ${formatBangkokDateTime(t.freeUntil!)}'
+        '${t.fee > 0 ? ' · หลังจากนั้นค่าปรับ ${formatBaht(t.fee)}' : ''}';
+  }
+  if (held) {
+    return t.chargesFee
+        ? 'คืนตอนนี้มีค่าปรับ ${formatBaht(t.fee)}'
+        : 'คืนตอนนี้ไม่มีค่าปรับ แต่นับเป็นการคืนงานช้า';
+  }
+  return t.chargesFee
+      ? 'รับแล้วคืนไม่ได้ฟรี · คืนมีค่าปรับ ${formatBaht(t.fee)}'
+      : 'รับแล้วคืนไม่ได้ฟรี · คืนแล้วนับเป็นการคืนงานช้า';
+}
+
+/// The claim dialog's warning when the free-release time has already
+/// passed (design 3A); null while a claim could still be given back free.
+String? claimLateNote(AdvanceRules? rules, DateTime now) {
+  final t = releaseTermsAt(rules, now);
+  if (t.free) return null;
+  return t.chargesFee
+      ? 'เลยเวลาคืนฟรีแล้ว รับงานนี้แล้วถ้าคืนจะหักค่าปรับ '
+            '${formatBaht(t.fee)} และนับเป็นการคืนงานช้า'
+      : 'เลยเวลาคืนฟรีแล้ว รับงานนี้แล้วถ้าคืนจะนับเป็นการคืนงานช้า '
+            '(ไม่มีค่าปรับ)';
+}
+
 ReleaseTerms releaseTermsAt(AdvanceRules? rules, DateTime now) {
   final until = rules?.freeReleaseUntil;
   final free = until == null || now.isBefore(until);
@@ -289,6 +321,16 @@ StartWindow startWindowAt(AdvanceRules? rules, DateTime now) {
   if (from != null && now.isBefore(from)) return StartWindow.notYet;
   if (by != null && now.isAfter(by)) return StartWindow.late;
   return StartWindow.open;
+}
+
+/// The "กำลังไป" button: before the window it names the time it opens
+/// ("กำลังไป 08:00").
+String startButtonLabel(AdvanceRules? rules, DateTime now) {
+  final from = rules?.setOffFrom;
+  if (startWindowAt(rules, now) == StartWindow.notYet && from != null) {
+    return 'กำลังไป ${formatBangkokTime(from).replaceAll(' น.', '')}';
+  }
+  return 'กำลังไป';
 }
 
 /// The line under a claimed ride's "กำลังไป" button.
