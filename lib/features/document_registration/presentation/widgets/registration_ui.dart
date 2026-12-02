@@ -41,23 +41,25 @@ enum RegistrationItem {
   };
 }
 
-/// Checklist items shown for [tier] (consent excluded), in order. Food only
-/// needs the core documents; ride / both add the vehicle documents.
+/// Checklist items shown for [tier] (consent excluded), in order. Everyone
+/// gives the vehicle (plate, province, colour and the registration book): the
+/// restaurant and the customer see which bike or car is coming. Ride / both
+/// add the public transport licence, the vehicle photo and insurance.
 List<RegistrationItem> registrationItemsFor(KycTier tier) => [
   RegistrationItem.profile,
   RegistrationItem.profilePhoto,
   RegistrationItem.idCard,
   RegistrationItem.drivingLicense,
+  if (tier != KycTier.food) RegistrationItem.publicDrivingLicense,
+  RegistrationItem.vehicle,
   if (tier != KycTier.food) ...[
-    RegistrationItem.publicDrivingLicense,
-    RegistrationItem.vehicle,
     RegistrationItem.vehiclePhoto,
     RegistrationItem.insurance,
   ],
   RegistrationItem.bank,
 ];
 
-/// Number of checklist items for [tier] (food 5, ride / both 9).
+/// Number of checklist items for [tier] (food 6, ride / both 9).
 int registrationTotalSteps(KycTier tier) => registrationItemsFor(tier).length;
 
 /// 1-based position of [item] in the checklist for [tier], or null when the

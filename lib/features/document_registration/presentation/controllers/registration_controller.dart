@@ -139,6 +139,17 @@ class RegistrationController extends _$RegistrationController {
         registrationBookUploaded: isVehicleRegistrationComplete,
       );
 
+      // A verified driver sees only what is still to do; a required
+      // document never sent has no row of its own, so ask the server.
+      var missing = const <DocumentType>{};
+      if (statusInfo.status == RegistrationStateStatus.approved) {
+        try {
+          missing = await _repository.fetchMissingDocuments();
+        } catch (e) {
+          debugPrint('RegistrationController: missing documents: $e');
+        }
+      }
+
       // The kind of work chosen before (this or another install): skip the
       // picker. Once only, so going back to the picker sticks.
       final savedTier = _tierRestored
@@ -149,6 +160,7 @@ class RegistrationController extends _$RegistrationController {
       state = state.copyWith(
         isLoading: false,
         selectedTier: state.selectedTier ?? savedTier,
+        missingDocuments: missing,
         overallStatus: statusInfo.status,
         remoteDocuments: remoteDocs,
         isProfileComplete: isProfileComplete,

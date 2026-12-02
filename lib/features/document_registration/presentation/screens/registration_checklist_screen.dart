@@ -215,7 +215,10 @@ class _RegistrationChecklistScreenState
     // rejected (tap to upload again), then "รอตรวจสอบ" once sent.
     if (state.overallStatus == RegistrationStateStatus.approved) {
       // Approved documents are not shown: only rejected and pending ones.
-      final rows = openReuploads(state.remoteDocuments);
+      final rows = openReuploads(
+        state.remoteDocuments,
+        missing: state.missingDocuments,
+      );
       if (rows.isEmpty) {
         return _ApprovedView(
           approved: [
@@ -381,7 +384,9 @@ class _ReuploadView extends StatelessWidget {
       icon: Icons.upload_file_rounded,
       title: 'อัปโหลดเอกสารใหม่',
       // The account keeps working whatever is listed here.
-      subtitle: any(ReuploadState.rejected)
+      subtitle: any(ReuploadState.missing)
+          ? 'ส่งเอกสารต่อไปนี้ให้ครบก่อน จึงจะเริ่มรับงานได้'
+          : any(ReuploadState.rejected)
           ? 'บัญชีของคุณยังรับงานได้ตามปกติ กรุณาอัปโหลดเอกสารต่อไปนี้ใหม่'
           : any(ReuploadState.expiring)
           ? 'เอกสารใกล้หมดอายุ อัปโหลดฉบับใหม่ได้เลย บัญชีของคุณยังรับงานได้ตามปกติ'
@@ -425,6 +430,14 @@ class _ReuploadView extends StatelessWidget {
         title: title,
         status: RegistrationRowStatus.review,
         statusLines: [expiringLine(item)],
+        onTap: () => onOpen(item.type),
+      ),
+      ReuploadState.missing => RegistrationStatusRow(
+        number: number,
+        title: title,
+        status: RegistrationRowStatus.rejected,
+        statusLines: const ['ยังไม่ได้ส่ง', 'แตะเพื่ออัปโหลด'],
+        underlineLine: 1,
         onTap: () => onOpen(item.type),
       ),
       // Never listed: openReuploads drops approved documents.
