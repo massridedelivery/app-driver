@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:massdrive/core/constants/media_category.dart';
 import 'package:massdrive/core/utils/friendly_error.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -33,6 +36,10 @@ class RegistrationController extends _$RegistrationController {
     return const RegistrationState();
   }
 
+  /// The tier read back from the profile once; after that the driver's own
+  /// back press (tier null) is not undone by a later fetch.
+  bool _tierRestored = false;
+
   void setTier(KycTier? tier) {
     // Only the tier changes. Everything fetched from the backend (document
     // statuses, payout, profile) still holds whichever tier the driver picks,
@@ -40,6 +47,19 @@ class RegistrationController extends _$RegistrationController {
     state = tier == null
         ? state.copyWith(clearSelectedTier: true)
         : state.copyWith(selectedTier: tier);
+    // The back office shows it ("สมัครงาน") and the backend decides the
+    // documents by it. Best effort here; the submit sends it again.
+    if (tier != null) unawaited(_saveTier(tier));
+  }
+
+  Future<bool> _saveTier(KycTier tier) async {
+    try {
+      await _repository.saveKycTier(tier);
+      return true;
+    } catch (e) {
+      debugPrint('RegistrationController: kyc_tier not saved: $e');
+      return false;
+    }
   }
 
   Future<void> fetchStatus() async {
@@ -119,8 +139,16 @@ class RegistrationController extends _$RegistrationController {
         registrationBookUploaded: isVehicleRegistrationComplete,
       );
 
+      // The kind of work chosen before (this or another install): skip the
+      // picker. Once only, so going back to the picker sticks.
+      final savedTier = _tierRestored
+          ? null
+          : KycTier.fromApi(profile?.kycTier);
+      _tierRestored = true;
+
       state = state.copyWith(
         isLoading: false,
+        selectedTier: state.selectedTier ?? savedTier,
         overallStatus: statusInfo.status,
         remoteDocuments: remoteDocs,
         isProfileComplete: isProfileComplete,
@@ -335,6 +363,10 @@ class RegistrationController extends _$RegistrationController {
 
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
+      // The tier goes along with the application, even if saving it when
+      // it was picked failed (offline).
+      final tier = state.selectedTier;
+      if (tier != null) await _saveTier(tier);
       await _repository.submitFinalConsent(consent);
       state = state.copyWith(
         isConsentGiven: true,

@@ -57,12 +57,19 @@ class DocumentRegistrationRepositoryImpl
   @override
   Future<List<DriverDocumentModel>> fetchDocuments() async {
     final list = await _api.fetchDocuments();
-    return list.map((e) => DriverDocumentModel.fromJson(e as Map<String, dynamic>)).toList();
+    return list
+        .map((e) => DriverDocumentModel.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   @override
   Future<String> getTemporaryViewUrl(String fileKey) async {
     return await _api.getTemporaryViewUrl(fileKey);
+  }
+
+  @override
+  Future<void> saveKycTier(KycTier tier) async {
+    await _profileApi.updateProfile({'kyc_tier': tier.api});
   }
 
   @override
@@ -75,7 +82,8 @@ class DocumentRegistrationRepositoryImpl
     final docs = await fetchDocuments();
     final bankPassbookDoc = docs.firstWhere(
       (d) => d.docType == 'bank_passbook',
-      orElse: () => throw Exception('กรุณาอัปโหลดรูปภาพสมุดบัญชีธนาคารก่อนบันทึก'),
+      orElse: () =>
+          throw Exception('กรุณาอัปโหลดรูปภาพสมุดบัญชีธนาคารก่อนบันทึก'),
     );
     await _api.updatePayoutMethod(info, bankPassbookDoc.imageUrl);
   }
@@ -111,7 +119,9 @@ class DocumentRegistrationRepositoryImpl
     try {
       final docList = await fetchDocuments();
 
-      final rejectedDocs = docList.where((d) => d.status == 'rejected').toList();
+      final rejectedDocs = docList
+          .where((d) => d.status == 'rejected')
+          .toList();
       if (rejectedDocs.isNotEmpty) {
         final reasons = rejectedDocs
             .map((d) => '${d.docType}: ${d.rejectionReason ?? "Rejected"}')
@@ -174,9 +184,9 @@ class DocumentRegistrationRepositoryImpl
         bankName: details['bank_name'] as String? ?? '',
         accountNumber: details['account_number'] as String? ?? '',
         accountName: details['account_name'] as String? ?? '',
-        bankDisplayName: (details['bank_display_name'] ??
-                methodData['bank_display_name'])
-            ?.toString(),
+        bankDisplayName:
+            (details['bank_display_name'] ?? methodData['bank_display_name'])
+                ?.toString(),
       );
     } catch (e) {
       debugPrint('Error parsing payout method: $e');

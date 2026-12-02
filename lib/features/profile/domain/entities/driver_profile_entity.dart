@@ -33,6 +33,8 @@ sealed class DriverProfileEntity with _$DriverProfileEntity {
     @JsonKey(name: 'vehicle_model') String? vehicleModel,
     @JsonKey(name: 'vehicle_year') int? vehicleYear,
     @JsonKey(name: 'vehicle_province') String? vehicleProvince,
+    // The kind of work signed up for (FOOD | RIDE | BOTH); null until chosen.
+    @JsonKey(name: 'kyc_tier') String? kycTier,
     // Who to call if something happens to the driver; null when not given.
     // Phone is E.164 (+66…).
     @JsonKey(name: 'emergency_contact')

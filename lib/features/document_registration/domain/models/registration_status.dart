@@ -9,7 +9,27 @@ enum DocumentType {
   bankPassbook,
 }
 
-enum KycTier { food, ride, both }
+/// The kind of work signed up for; the backend's `kyc_tier` (FOOD, RIDE or
+/// BOTH). RIDE and BOTH need the public-transport licence.
+enum KycTier {
+  food('FOOD'),
+  ride('RIDE'),
+  both('BOTH');
+
+  const KycTier(this.api);
+
+  /// The value PUT /api/driver/profile takes and GET returns.
+  final String api;
+
+  /// Null for a missing or unknown value.
+  static KycTier? fromApi(String? v) {
+    final up = v?.trim().toUpperCase();
+    for (final t in values) {
+      if (t.api == up) return t;
+    }
+    return null;
+  }
+}
 
 enum RegistrationStateStatus { pending, inReview, approved, rejected }
 
