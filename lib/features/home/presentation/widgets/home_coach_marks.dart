@@ -13,26 +13,50 @@ class CoachStep {
   /// Corner radius of the spotlight; a pill or a circle for round targets.
   final double radius;
 
+  /// Shown only while its target is on screen (a menu the admin can switch
+  /// off); the tour never waits for it.
+  final bool optional;
+
   const CoachStep({
     required this.target,
     required this.title,
     required this.body,
     this.radius = 16,
+    this.optional = false,
   });
+
+  bool get onScreen => target.currentContext != null;
 }
 
 /// The home tour (design 1): the screen dims, a spotlight opens on one control
-/// at a time, and a white card with an arrow explains it — "ข้าม", "1/4",
-/// "ถัดไป". Shown once per install; Settings can replay it.
+/// at a time, and a white card with an arrow explains it — "ข้าม", "1/5",
+/// "ถัดไป". Shown once per install; Settings can replay it. The
+/// "งานจองล่วงหน้า" step shows only while that menu does; a driver who saw
+/// the tour before it existed gets that step alone, once.
 class HomeCoachMarks {
   HomeCoachMarks._();
 
   static const seenKey = 'home_coach_seen_v1';
 
+  /// The "งานจองล่วงหน้า" step, added after drivers had seen the tour: they
+  /// get it on its own, once, when the menu first shows.
+  static const advanceSeenKey = 'home_coach_advance_seen_v1';
+
   static final onlineButton = GlobalKey(debugLabel: 'coach-online');
   static final statusCard = GlobalKey(debugLabel: 'coach-status');
   static final incomeMenu = GlobalKey(debugLabel: 'coach-income');
   static final serviceMenu = GlobalKey(debugLabel: 'coach-service');
+  static final advanceMenu = GlobalKey(debugLabel: 'coach-advance');
+
+  static CoachStep get advanceStep => CoachStep(
+    target: advanceMenu,
+    title: 'งานจองล่วงหน้า',
+    body:
+        'รับงานที่ลูกค้าจองไว้ล่วงหน้า เลือกวันและเวลาที่สะดวกได้เอง '
+        'ตัวเลขบนปุ่มคือจำนวนงานว่าง ถึงเวลาแล้วกด “กำลังไป” ในหน้างานของฉัน',
+    radius: 40,
+    optional: true,
+  );
 
   static List<CoachStep> get steps => [
     CoachStep(
@@ -61,6 +85,7 @@ class HomeCoachMarks {
       body: 'เลือกประเภทงานที่ต้องการรับ เช่น เรียกรถ ส่งอาหาร ส่งของ',
       radius: 40,
     ),
+    advanceStep,
   ];
 
   static bool _showing = false;
@@ -70,27 +95,50 @@ class HomeCoachMarks {
   /// screen after a retry.
   static Future<void> maybeShow(BuildContext context) async {
     if (_showing) return;
+    final bool seen;
+    final bool advanceSeen;
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (prefs.getBool(seenKey) ?? false) return;
+      seen = prefs.getBool(seenKey) ?? false;
+      advanceSeen = prefs.getBool(advanceSeenKey) ?? false;
     } catch (_) {
       return;
     }
+    if (seen && advanceSeen) return;
     // The bottom sheet may still be swapping in (e.g. right after approval),
-    // so give the targets a second chance before skipping.
-    for (var attempt = 0; attempt < 2; attempt++) {
+    // and the advance menu waits for its admin switch, so give the targets
+    // a few chances before skipping.
+    for (var attempt = 0; attempt < 4; attempt++) {
       await Future<void>.delayed(const Duration(milliseconds: 600));
       if (!context.mounted || _showing) return;
-      if (steps.every((s) => s.target.currentContext != null)) {
-        await show(context);
+      if (!seen) {
+        // The whole tour once its fixed steps are on screen, with the
+        // advance step if its menu shows; if it shows only later, the next
+        // home visit plays that step alone.
+        if (steps.every((s) => s.optional || s.onScreen)) {
+          await show(context);
+          return;
+        }
+      } else if (advanceStep.onScreen) {
+        // Seen the tour before the menu existed: just its new step.
+        await show(context, only: [advanceStep]);
         return;
       }
     }
   }
 
-  /// Plays the tour now and records it as seen, however it ends.
-  static Future<void> show(BuildContext context) async {
+  /// Plays the tour now (or [only] those steps) and records it as seen,
+  /// however it ends. Optional steps not on screen are left out.
+  static Future<void> show(
+    BuildContext context, {
+    List<CoachStep>? only,
+  }) async {
     if (_showing) return;
+    final shown = [
+      for (final s in only ?? steps)
+        if (!s.optional || s.onScreen) s,
+    ];
+    if (shown.isEmpty) return;
     _showing = true;
     try {
       await showGeneralDialog<void>(
@@ -98,20 +146,22 @@ class HomeCoachMarks {
         barrierDismissible: false,
         barrierColor: Colors.transparent,
         transitionDuration: const Duration(milliseconds: 200),
-        pageBuilder: (_, _, _) => CoachMarksOverlay(steps: steps),
+        pageBuilder: (_, _, _) => CoachMarksOverlay(steps: shown),
         transitionBuilder: (_, anim, _, child) =>
             FadeTransition(opacity: anim, child: child),
       );
     } finally {
       _showing = false;
-      unawaited(markSeen());
+      unawaited(markSeen(advance: shown.any((s) => s.target == advanceMenu)));
     }
   }
 
-  static Future<void> markSeen() async {
+  /// [advance]: the advance step was in it too.
+  static Future<void> markSeen({bool advance = false}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(seenKey, true);
+      if (advance) await prefs.setBool(advanceSeenKey, true);
     } catch (_) {}
   }
 
@@ -120,6 +170,7 @@ class HomeCoachMarks {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(seenKey);
+      await prefs.remove(advanceSeenKey);
     } catch (_) {}
   }
 }

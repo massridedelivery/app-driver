@@ -3,9 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:massdrive/features/home/presentation/widgets/home_coach_marks.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// A stand-in home with the four tour targets, top to bottom.
+/// A stand-in home with the four tour targets, top to bottom, and the
+/// "งานจองล่วงหน้า" menu when [advance] (its admin switch is on).
 class _FakeHome extends StatelessWidget {
-  const _FakeHome();
+  const _FakeHome({this.advance = false});
+
+  final bool advance;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -28,6 +31,8 @@ class _FakeHome extends StatelessWidget {
           children: [
             SizedBox(key: HomeCoachMarks.incomeMenu, width: 60, height: 60),
             SizedBox(key: HomeCoachMarks.serviceMenu, width: 60, height: 60),
+            if (advance)
+              SizedBox(key: HomeCoachMarks.advanceMenu, width: 60, height: 60),
           ],
         ),
         const SizedBox(height: 40),
@@ -70,10 +75,12 @@ void main() {
     expect(find.byType(CoachMarksOverlay), findsNothing);
     expect(await _seen(), isTrue);
 
-    // Seen: the next home visit stays quiet.
+    // Seen: the next home visit stays quiet (it only waits a little for
+    // the advance menu, which this home doesn't have).
     HomeCoachMarks.maybeShow(ctx);
-    await tester.pump(const Duration(milliseconds: 700));
-    await tester.pumpAndSettle();
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 700));
+    }
     expect(find.byType(CoachMarksOverlay), findsNothing);
   });
 
@@ -128,5 +135,67 @@ void main() {
     await tester.pump(const Duration(milliseconds: 650));
     await tester.pumpAndSettle();
     expect(find.text('กดเพื่อเริ่มรับงาน'), findsOneWidget);
+
+    // Close it: a tour left open keeps the next test's from showing.
+    await tester.tap(find.text('ข้าม'));
+    await tester.pumpAndSettle();
+  });
+
+  group('งานจองล่วงหน้า', () {
+    Future<void> play(WidgetTester tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: _FakeHome(advance: true)),
+      );
+      HomeCoachMarks.maybeShow(tester.element(find.byType(_FakeHome)));
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('first visit with the menu: 5 steps, the advance one last', (
+      tester,
+    ) async {
+      await play(tester);
+      expect(find.text('1/5'), findsOneWidget);
+      for (var i = 0; i < 4; i++) {
+        await tester.tap(find.text('ถัดไป'));
+        await tester.pump();
+      }
+      expect(find.text('งานจองล่วงหน้า'), findsOneWidget);
+      expect(find.text('5/5'), findsOneWidget);
+      await tester.tap(find.text('เริ่มใช้งาน'));
+      await tester.pumpAndSettle();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool(HomeCoachMarks.advanceSeenKey), isTrue);
+    });
+
+    testWidgets('saw the tour before the menu: only the new step, once', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({HomeCoachMarks.seenKey: true});
+      await play(tester);
+      expect(find.text('งานจองล่วงหน้า'), findsOneWidget);
+      expect(find.text('1/1'), findsOneWidget);
+      await tester.tap(find.text('เริ่มใช้งาน'));
+      await tester.pumpAndSettle();
+
+      HomeCoachMarks.maybeShow(tester.element(find.byType(_FakeHome)));
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle();
+      expect(find.byType(CoachMarksOverlay), findsNothing);
+    });
+
+    testWidgets('menu off: the advance step stays out and unseen', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({HomeCoachMarks.seenKey: true});
+      await tester.pumpWidget(const MaterialApp(home: _FakeHome()));
+      HomeCoachMarks.maybeShow(tester.element(find.byType(_FakeHome)));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 700));
+      }
+      expect(find.byType(CoachMarksOverlay), findsNothing);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool(HomeCoachMarks.advanceSeenKey), isNull);
+    });
   });
 }

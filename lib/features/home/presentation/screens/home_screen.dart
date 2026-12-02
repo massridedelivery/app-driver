@@ -903,7 +903,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   ref.watch(advanceBoardCountProvider).asData?.value ?? 0;
               return _circleMenu(
                 Icons.event_available,
-                'งานจองล่วงหน้า',
+                // Two lines that break between the words, not "ล่วง/หน้า".
+                'งานจอง\nล่วงหน้า',
+                key: HomeCoachMarks.advanceMenu,
                 () => context.push(
                   '${AppRoutes.advanceJobsNamedPage}?tab=board',
                 ),
