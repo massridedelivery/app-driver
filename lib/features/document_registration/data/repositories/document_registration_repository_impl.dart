@@ -8,6 +8,7 @@ import '../../domain/models/registration_status.dart';
 import '../../domain/models/vehicle_info.dart';
 import '../../domain/models/driver_document_model.dart';
 import '../../domain/document_reupload.dart';
+import '../../domain/online_gate.dart';
 import '../../domain/repositories/document_registration_repository.dart';
 import '../sources/document_registration_api.dart';
 import '../../../profile/data/sources/profile_api_service.dart';
@@ -72,6 +73,10 @@ class DocumentRegistrationRepositoryImpl
         if (documentTypeFromApi('$t') case final type?) type,
     };
   }
+
+  @override
+  Future<List<GateDoc>> fetchOnlineBlockers() async =>
+      onlineBlockers(await _api.fetchRegistrationChecklist());
 
   @override
   Future<String> getTemporaryViewUrl(String fileKey) async {
