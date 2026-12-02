@@ -590,7 +590,7 @@ class _TierSelectionView extends ConsumerWidget {
             selected: selected,
             title: 'ส่งอาหาร (FOOD)',
             description:
-                'ใช้เพียงบัตรประชาชน ใบขับขี่ทั่วไป และรูปเซลฟี่\n(ขับรับส่งอาหารเท่านั้น)',
+                'บัตรประชาชน ใบขับขี่ทั่วไป รูปเซลฟี่ และข้อมูลรถ + เล่มทะเบียน\n(ขับรับส่งอาหารเท่านั้น)',
             icon: Icons.restaurant_rounded,
           ),
           _buildTierCard(
@@ -599,7 +599,7 @@ class _TierSelectionView extends ConsumerWidget {
             selected: selected,
             title: 'รับส่งคน (RIDE)',
             description:
-                'เพิ่มเอกสารรถ พ.ร.บ. ประกัน และใบขับขี่สาธารณะ\n(ขับรับส่งผู้โดยสารเท่านั้น)',
+                'เพิ่มใบขับขี่สาธารณะ รูปถ่ายรถ และ พ.ร.บ./ประกัน\n(ขับรับส่งผู้โดยสารเท่านั้น)',
             icon: Icons.two_wheeler_rounded,
           ),
           _buildTierCard(
