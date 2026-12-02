@@ -40,6 +40,7 @@ _DriverProfileEntity _$DriverProfileEntityFromJson(
   vehicleModel: json['vehicle_model'] as String?,
   vehicleYear: (json['vehicle_year'] as num?)?.toInt(),
   vehicleProvince: json['vehicle_province'] as String?,
+  kycTier: json['kyc_tier'] as String?,
   emergencyContact: json['emergency_contact'] == null
       ? null
       : EmergencyContactEntity.fromJson(
@@ -77,6 +78,7 @@ Map<String, dynamic> _$DriverProfileEntityToJson(
   'vehicle_model': instance.vehicleModel,
   'vehicle_year': instance.vehicleYear,
   'vehicle_province': instance.vehicleProvince,
+  'kyc_tier': instance.kycTier,
   'emergency_contact': instance.emergencyContact,
   'balance': instance.balance,
   'commission_rate': instance.commissionRate,

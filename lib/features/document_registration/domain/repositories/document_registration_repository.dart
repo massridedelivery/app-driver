@@ -9,6 +9,10 @@ import '../models/driver_document_model.dart';
 abstract class DocumentRegistrationRepository {
   Future<void> updateProfile(DriverProfileInfo info);
 
+  /// Saves the kind of work chosen (PUT /api/driver/profile `kyc_tier`), so
+  /// the back office sees it and the backend asks for the right documents.
+  Future<void> saveKycTier(KycTier tier);
+
   /// Uploads [file] and registers it (POST /api/driver/documents). Returns
   /// the registered row — a fresh upload comes back `pending`.
   Future<DriverDocumentModel> uploadDocument(
