@@ -12,6 +12,7 @@ import '../../domain/document_reupload.dart';
 import '../../domain/models/registration_status.dart';
 import '../controllers/registration_controller.dart';
 import '../states/registration_state.dart';
+import '../widgets/open_document_upload.dart';
 import '../widgets/registration_ui.dart';
 
 class RegistrationChecklistScreen extends ConsumerStatefulWidget {
@@ -90,24 +91,8 @@ class _RegistrationChecklistScreenState
     );
   }
 
-  /// Where a document is (re)uploaded: the vehicle and bank steps are forms
-  /// that carry their document, the rest is the plain upload screen.
-  void _openDocument(BuildContext context, DocumentType type) {
-    switch (type) {
-      case DocumentType.vehicleRegistration:
-        context.push('/document-registration/vehicle-info');
-      case DocumentType.bankPassbook:
-        context.push('/document-registration/bank-account');
-      default:
-        context.push(
-          '/document-registration/upload-document',
-          extra: {'type': type, 'title': _uploadTitle(type)},
-        );
-    }
-  }
-
-  static String _uploadTitle(DocumentType type) =>
-      type == DocumentType.insurance ? 'พ.ร.บ. / ประกัน' : documentTitle(type);
+  void _openDocument(BuildContext context, DocumentType type) =>
+      openDocumentUpload(context, type);
 
   List<_StepSpec> _steps(BuildContext context, RegistrationState state) {
     _StepSpec doc(

@@ -5,6 +5,7 @@ import '../models/driver_profile_info.dart';
 import '../models/registration_status.dart';
 import '../models/vehicle_info.dart';
 import '../models/driver_document_model.dart';
+import '../online_gate.dart';
 
 abstract class DocumentRegistrationRepository {
   Future<void> updateProfile(DriverProfileInfo info);
@@ -34,5 +35,9 @@ abstract class DocumentRegistrationRepository {
   /// Required documents the driver has never sent, as the server counts
   /// them (registration/status `missing_documents`); unknown types skipped.
   Future<Set<DocumentType>> fetchMissingDocuments();
+
+  /// The required documents that keep the driver offline, as the server's
+  /// rule counts them today (registration/status `documents`).
+  Future<List<GateDoc>> fetchOnlineBlockers();
   Future<String> getTemporaryViewUrl(String fileKey);
 }

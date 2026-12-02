@@ -23,6 +23,7 @@ import 'package:massdrive/core/services/location_service.dart';
 import 'package:massdrive/core/services/socket_service.dart';
 import 'package:massdrive/features/call/presentation/call_permissions.dart';
 import 'package:massdrive/features/dependency_injection.dart';
+import 'package:massdrive/features/home/presentation/widgets/online_blocked_sheet.dart';
 import 'package:massdrive/features/home/data/sources/home_api_service.dart';
 import 'package:massdrive/features/home/presentation/widgets/active_job_banner.dart';
 import 'package:massdrive/features/income/presentation/controllers/wallet_controller.dart';
@@ -1042,7 +1043,7 @@ class _OnlineButton extends ConsumerWidget {
             }
 
             if (isDocError) {
-              _showUnverifiedDocsDialogStatic(context);
+              showOnlineBlockedSheet(context);
             } else {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
@@ -1326,103 +1327,6 @@ Future<void> _maybeShowCreditNotice(BuildContext context, WidgetRef ref) async {
   if (key == _lastCreditNotice) return;
   _lastCreditNotice = key;
   await showCreditNoticeDialog(context, gate);
-}
-
-// Reusable static dialog — called from _OnlineButton which is outside the
-// _HomeScreenState, so we expose it as a top-level helper.
-void _showUnverifiedDocsDialogStatic(BuildContext context) {
-  showModalBottomSheet(
-    context: context,
-    backgroundColor: Colors.transparent,
-    builder: (context) {
-      return Container(
-        decoration: BoxDecoration(
-          color: context.palette.sheet,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        // Reserve the system nav-bar inset so the buttons clear the Android
-        // 3-button bar (viewPadding.bottom, not padding — the sheet consumes it).
-        padding: EdgeInsets.fromLTRB(
-          24,
-          32,
-          24,
-          32 + MediaQuery.of(context).viewPadding.bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.warning_amber_rounded,
-              color: AppColors.foundationOrange500,
-              size: 64,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'เอกสารของคุณยังไม่ได้รับการอนุมัติ',
-              style: AppTypography.heading5.copyWith(color: context.palette.textPrimary),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'กรุณาอัปโหลดเอกสารที่จำเป็นให้ครบถ้วนและรอการตรวจสอบให้เรียบร้อยเพื่อเริ่มต้นรับงาน',
-              style: AppTypography.caption3.copyWith(
-                color: context.palette.textSecondary,
-                height: 1.4,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 32),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: context.palette.textTertiary),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: Text(
-                      'ยกเลิก',
-                      style: AppTypography.label2.copyWith(color: context.palette.textSecondary),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      context.push(
-                        AppRoutes.documentRegistrationChecklistNamedPage,
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.foundationOrange600,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      elevation: 0,
-                    ),
-                    child: Text(
-                      'ตรวจสอบเอกสาร',
-                      style: AppTypography.label2.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-    },
-  );
 }
 
 class _HomeMap extends ConsumerStatefulWidget {
