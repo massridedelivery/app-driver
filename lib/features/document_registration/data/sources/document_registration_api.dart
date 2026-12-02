@@ -296,6 +296,14 @@ class DocumentRegistrationApi {
     }
   }
 
+  /// GET /api/driver/registration/status: the server's own checklist
+  /// (`missing_documents`, `missing_profile`, `kyc_tier`, `can_submit`).
+  Future<Map<String, dynamic>> fetchRegistrationChecklist() async {
+    final response = await dio.get(Endpoints.registrationStatus);
+    final data = response.data;
+    return data is Map<String, dynamic> ? data : const {};
+  }
+
   /// Final registration submit (SCRUM-75). The driver token identifies the
   /// driver; [body] carries the accepted consents.
   Future<void> submitRegistration(Map<String, dynamic> body) async {

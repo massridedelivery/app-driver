@@ -64,6 +64,9 @@ enum ReuploadState {
   expiring,
 
   approved,
+
+  /// Required and never sent (registration/status `missing_documents`).
+  missing,
 }
 
 /// One row of the re-upload screen.
@@ -112,13 +115,24 @@ ReuploadState? reuploadStateOf(
 List<ReuploadItem> openReuploads(
   Map<DocumentType, DriverDocumentModel> docs, {
   DateTime? today,
+  Set<DocumentType> missing = const {},
 }) {
   final now = today ?? DateTime.now();
   return [
     for (final type in DocumentType.values)
       if (reuploadStateOf(docs, type, today: now) case final state?
           when state != ReuploadState.approved)
-        _item(docs[type]!, type, state, now),
+        _item(docs[type]!, type, state, now)
+      // [missing]: required by the server, never sent: its own row, so a
+      // verified driver can send it (a food-only rider without the book).
+      else if (missing.contains(type) && !docs.containsKey(type))
+        (
+          type: type,
+          state: ReuploadState.missing,
+          reason: null,
+          expiry: null,
+          newCopy: false,
+        ),
   ];
 }
 

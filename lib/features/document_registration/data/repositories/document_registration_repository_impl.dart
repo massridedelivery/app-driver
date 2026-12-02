@@ -7,6 +7,7 @@ import '../../domain/models/driver_profile_info.dart';
 import '../../domain/models/registration_status.dart';
 import '../../domain/models/vehicle_info.dart';
 import '../../domain/models/driver_document_model.dart';
+import '../../domain/document_reupload.dart';
 import '../../domain/repositories/document_registration_repository.dart';
 import '../sources/document_registration_api.dart';
 import '../../../profile/data/sources/profile_api_service.dart';
@@ -60,6 +61,16 @@ class DocumentRegistrationRepositoryImpl
     return list
         .map((e) => DriverDocumentModel.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  @override
+  Future<Set<DocumentType>> fetchMissingDocuments() async {
+    final data = await _api.fetchRegistrationChecklist();
+    final raw = data['missing_documents'];
+    return {
+      for (final t in raw is List ? raw : const [])
+        if (documentTypeFromApi('$t') case final type?) type,
+    };
   }
 
   @override

@@ -48,6 +48,11 @@ class RegistrationState {
   final Map<DocumentType, String> uploadedDocuments;
   final Map<DocumentType, DriverDocumentModel> remoteDocuments;
 
+  /// Required documents never sent (GET /api/driver/registration/status
+  /// `missing_documents`). Read for a verified driver, whose screen lists
+  /// only what is still to do: a type with no upload has no row otherwise.
+  final Set<DocumentType> missingDocuments;
+
   const RegistrationState({
     this.isLoading = false,
     this.errorMessage,
@@ -68,6 +73,7 @@ class RegistrationState {
     this.bankAccountInfo,
     this.uploadedDocuments = const {},
     this.remoteDocuments = const {},
+    this.missingDocuments = const {},
   });
 
   bool get isAllStepsExceptConsentCompleted {
@@ -82,9 +88,10 @@ class RegistrationState {
       return false;
     }
 
-    // Tier specific requirements
+    // Tier specific requirements. Food gives the vehicle too (plate,
+    // province, colour and the registration book).
     if (selectedTier == KycTier.food) {
-      return true;
+      return isVehicleInfoComplete;
     } else if (selectedTier == KycTier.ride) {
       return isPublicDrivingLicenseComplete &&
           isVehicleInfoComplete &&
@@ -122,6 +129,7 @@ class RegistrationState {
     BankAccountInfo? bankAccountInfo,
     Map<DocumentType, String>? uploadedDocuments,
     Map<DocumentType, DriverDocumentModel>? remoteDocuments,
+    Set<DocumentType>? missingDocuments,
   }) {
     return RegistrationState(
       isLoading: isLoading ?? this.isLoading,
@@ -142,14 +150,16 @@ class RegistrationState {
       isBankAccountComplete:
           isBankAccountComplete ?? this.isBankAccountComplete,
       isConsentGiven: isConsentGiven ?? this.isConsentGiven,
-      selectedTier:
-          clearSelectedTier ? null : (selectedTier ?? this.selectedTier),
+      selectedTier: clearSelectedTier
+          ? null
+          : (selectedTier ?? this.selectedTier),
       overallStatus: overallStatus ?? this.overallStatus,
       profileInfo: profileInfo ?? this.profileInfo,
       vehicleInfo: vehicleInfo ?? this.vehicleInfo,
       bankAccountInfo: bankAccountInfo ?? this.bankAccountInfo,
       uploadedDocuments: uploadedDocuments ?? this.uploadedDocuments,
       remoteDocuments: remoteDocuments ?? this.remoteDocuments,
+      missingDocuments: missingDocuments ?? this.missingDocuments,
     );
   }
 }

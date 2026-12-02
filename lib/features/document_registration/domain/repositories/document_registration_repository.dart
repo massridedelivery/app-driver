@@ -30,5 +30,9 @@ abstract class DocumentRegistrationRepository {
   Future<void> submitFinalConsent(bool criminalCheckConsent);
   Future<RegistrationStatusInfo> fetchRegistrationStatus();
   Future<List<DriverDocumentModel>> fetchDocuments();
+
+  /// Required documents the driver has never sent, as the server counts
+  /// them (registration/status `missing_documents`); unknown types skipped.
+  Future<Set<DocumentType>> fetchMissingDocuments();
   Future<String> getTemporaryViewUrl(String fileKey);
 }

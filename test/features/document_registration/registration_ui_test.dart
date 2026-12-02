@@ -115,7 +115,7 @@ void main() {
 
   group('step numbering', () {
     test('food has 5 items, ride / both 9', () {
-      expect(registrationTotalSteps(KycTier.food), 5);
+      expect(registrationTotalSteps(KycTier.food), 6);
       expect(registrationTotalSteps(KycTier.ride), 9);
       expect(registrationTotalSteps(KycTier.both), 9);
     });
@@ -127,12 +127,14 @@ void main() {
         4,
       );
       expect(registrationStepNumber(KycTier.ride, RegistrationItem.bank), 9);
-      expect(registrationStepNumber(KycTier.food, RegistrationItem.bank), 5);
+      expect(registrationStepNumber(KycTier.food, RegistrationItem.bank), 6);
+      // Food gives the vehicle too (plate, province, colour, the book).
+      expect(registrationStepNumber(KycTier.food, RegistrationItem.vehicle), 5);
       expect(
-        registrationStepNumber(KycTier.food, RegistrationItem.vehicle),
+        registrationStepNumber(KycTier.food, RegistrationItem.insurance),
         isNull,
       );
-      expect(registrationStepNumber(KycTier.food, RegistrationItem.consent), 5);
+      expect(registrationStepNumber(KycTier.food, RegistrationItem.consent), 6);
       expect(registrationStepNumber(null, RegistrationItem.profile), isNull);
     });
   });
