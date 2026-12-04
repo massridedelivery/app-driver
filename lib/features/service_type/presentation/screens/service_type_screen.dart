@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:massdrive/common/widgets/appbar/base_appbar.dart';
 import 'package:massdrive/common/widgets/indicator/mass_loading_m.dart';
 import 'package:massdrive/core/theme/app_palette.dart';
+import 'package:massdrive/features/document_registration/presentation/controllers/rejected_documents_provider.dart';
 import 'package:massdrive/features/profile/presentation/controllers/profile_controller.dart';
+import 'package:massdrive/features/service_type/presentation/widget/work_upgrade_card.dart';
 import 'package:massdrive/features/service_type/presentation/widget/service_toggle_tile.dart';
 
 /// Thai copy for the service types. The backend sends English display
@@ -47,6 +49,7 @@ class ServiceTypeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profileState = ref.watch(profileControllerProvider);
     final vehicleTypes = profileState.profile?.vehicleTypes ?? [];
+    final upgrade = ref.watch(workUpgradeProvider).value;
 
     return Scaffold(
       appBar: CommonAppBar(titleText: 'ประเภทการบริการ', showLeftIcon: true),
@@ -54,49 +57,49 @@ class ServiceTypeScreen extends ConsumerWidget {
         color: context.palette.bg,
         child: profileState.isLoading || profileState.profile == null
             ? const Center(child: MassLoadingM(size: 72))
-            : ListView.separated(
+            : ListView(
                 // Clear the Android edge-to-edge system nav.
                 padding: EdgeInsets.only(
                   bottom: MediaQuery.viewPaddingOf(context).bottom + 16,
                 ),
-                itemCount: vehicleTypes.length,
-                separatorBuilder: (context, index) => Divider(
-                  color: context.palette.border,
-                  height: 1,
-                ),
-                itemBuilder: (context, index) {
-                  final service = vehicleTypes[index];
-
-                  return ServiceToggleTile(
-                    title: _th(service.displayName),
-                    description: _th(service.description),
-                    // vehicleTypes use displayName from backend
-                    isEnabled: service.isEnabled,
-                    onToggle: () async {
-                      final ok = await ref
-                          .read(profileControllerProvider.notifier)
-                          .toggleVehicleType(service.id, !service.isEnabled);
-                      if (!ok && context.mounted) {
-                        // Backend rejects enabling a type that doesn't belong to
-                        // the driver's physical vehicle (cross-kind) — it comes
-                        // back as a 500, so show a clear message instead of a
-                        // silent no-op.
-                        final msg = ref
-                            .read(profileControllerProvider)
-                            .errorMessage;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              (msg != null && msg.trim().isNotEmpty)
-                                  ? msg
-                                  : 'เปลี่ยนประเภทบริการไม่สำเร็จ — เลือกได้เฉพาะประเภทที่อยู่บนรถคันเดียวกัน',
+                children: [
+                  for (final service in vehicleTypes) ...[
+                    ServiceToggleTile(
+                      title: _th(service.displayName),
+                      description: _th(service.description),
+                      // vehicleTypes use displayName from backend
+                      isEnabled: service.isEnabled,
+                      onToggle: () async {
+                        final ok = await ref
+                            .read(profileControllerProvider.notifier)
+                            .toggleVehicleType(service.id, !service.isEnabled);
+                        if (!ok && context.mounted) {
+                          // Backend rejects enabling a type that doesn't
+                          // belong to the driver's physical vehicle
+                          // (cross-kind) — it comes back as a 500, so show a
+                          // clear message instead of a silent no-op.
+                          final msg = ref
+                              .read(profileControllerProvider)
+                              .errorMessage;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                (msg != null && msg.trim().isNotEmpty)
+                                    ? msg
+                                    : 'เปลี่ยนประเภทบริการไม่สำเร็จ — เลือกได้เฉพาะประเภทที่อยู่บนรถคันเดียวกัน',
+                              ),
                             ),
-                          ),
-                        );
-                      }
-                    },
-                  );
-                },
+                          );
+                        }
+                      },
+                    ),
+                    Divider(color: context.palette.border, height: 1),
+                  ],
+                  // A kind of work the driver didn't sign up for: ask the
+                  // office for it (documents first). Nothing while the
+                  // backend offers none.
+                  if (upgrade != null) WorkUpgradeCard(upgrade: upgrade),
+                ],
               ),
       ),
     );

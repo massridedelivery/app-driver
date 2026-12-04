@@ -204,6 +204,7 @@ class RegistrationController extends _$RegistrationController {
       // The home banner shows what is still sent back.
       ref.invalidate(reuploadDocumentsProvider);
       ref.invalidate(serverChecklistProvider);
+      ref.invalidate(workUpgradeProvider);
     } catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: friendlyErrorMessage(e));
     }
@@ -308,6 +309,7 @@ class RegistrationController extends _$RegistrationController {
     // The home banner turns from "ต้องอัปโหลดใหม่" to "รอตรวจสอบ" now too.
     ref.invalidate(reuploadDocumentsProvider);
     ref.invalidate(serverChecklistProvider);
+    ref.invalidate(workUpgradeProvider);
     return {...state.remoteDocuments, type: registered};
   }
 

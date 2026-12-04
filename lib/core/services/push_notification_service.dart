@@ -396,6 +396,11 @@ class PushNotificationService {
       RequestedDocuments.addFromPush(message.data);
       ProfileUpdates.instance.notifyChanged();
     }
+    // The office decided on a request to add a kind of work: the tier and
+    // the vehicle types may have changed.
+    if (isWorkUpgradePush(message.data)) {
+      ProfileUpdates.instance.notifyChanged();
+    }
     // The job was cancelled (customer / admin / system) or closed by the
     // back office: the app-root listener closes the job screen and shows its
     // own dialog.
@@ -571,6 +576,9 @@ class PushNotificationService {
       RequestedDocuments.addFromPush(message.data);
       ProfileUpdates.instance.notifyChanged();
     }
+    if (isWorkUpgradePush(message.data)) {
+      ProfileUpdates.instance.notifyChanged();
+    }
     // Finance decided on a held (override-claimed) fare → open the held list.
     final type = message.data['type']?.toString();
     if (jobCancelFromPush(message.data) case final cancel?) {
@@ -643,6 +651,9 @@ class PushNotificationService {
     } else if (isDocumentStatusPush(message.data)) {
       // Document pushes always mean the documents screen, route or not.
       _navigateTo('/documents');
+    } else if (isWorkUpgradePush(message.data)) {
+      // Approved: the new types are under ประเภทบริการ. Rejected: the request.
+      _navigateTo(workUpgradePushRoute(message.data));
     }
   }
 
@@ -684,7 +695,9 @@ class PushNotificationService {
       FcmDebugLog.log('Offer push ignored: on an accepted job');
       return;
     }
-    if (target == AppRoutes.documentRegistrationChecklistNamedPage) {
+    if (target == AppRoutes.documentRegistrationChecklistNamedPage ||
+        target == AppRoutes.workUpgradeNamedPage ||
+        target == AppRoutes.serviceTypeNamedPage) {
       // Open the checklist on top of home so "back" returns there. Our
       // redirect is synchronous, so the go() is applied before the push and
       // the push lands on a valid /home base.

@@ -17,6 +17,9 @@ class AppRoutes {
   static const editProfileNamedPage = '/editProfile';
   static const editProfileDetailsNamedPage = 'details';
   static const serviceTypeNamedPage = '/service';
+
+  /// A verified driver adding a kind of work (ประเภทบริการ → เพิ่มงาน…).
+  static const workUpgradeNamedPage = '/work-upgrade';
   static const serviceTypeDetailsNamedPage = 'details';
   static const historyNamedPage = '/history';
   static const historyDetailsNamedPage = 'details';

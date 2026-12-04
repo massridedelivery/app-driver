@@ -51,6 +51,10 @@ abstract class Endpoints {
   static const registrationSubmit = '/api/driver/registration/submit';
   static const registrationStatus = '/api/driver/registration/status';
 
+  // A verified driver adding a kind of work (food and parcels → passengers
+  // too, or the other way round): GET what the target asks, POST the request.
+  static const workUpgrade = '/api/driver/work-upgrade';
+
   static const phoneRegister = '/v1/auth/register-phone';
   static const phoneLogin = '/v1/auth/login-phone';
   static const phoneSelfVerify = '/v1/auth/self-verify-phone';
