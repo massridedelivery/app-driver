@@ -289,7 +289,7 @@ class _RegistrationChecklistScreenState
       title: 'ลงทะเบียนเอกสาร',
       subtitle:
           'กรุณาเตรียมและอัปโหลดเอกสารต่อไปนี้ให้ครบถ้วน สำหรับประเภท: ${state.selectedTier == KycTier.food
-              ? "อาหาร"
+              ? "อาหารและพัสดุ"
               : state.selectedTier == KycTier.ride
               ? "รับส่งคน"
               : "ทั้งสองประเภท"}',
@@ -725,9 +725,11 @@ class _TierSelectionView extends ConsumerWidget {
             ref: ref,
             tier: KycTier.food,
             selected: selected,
-            title: 'ส่งอาหาร (FOOD)',
+            // Food and parcels: the same motorcycle and documents, no
+            // public licence (the office enables both vehicle types).
+            title: 'ส่งอาหารและพัสดุ (FOOD)',
             description:
-                'บัตรประชาชน ใบขับขี่ทั่วไป รูปเซลฟี่ และข้อมูลรถ + เล่มทะเบียน\n(ขับรับส่งอาหารเท่านั้น)',
+                'บัตรประชาชน ใบขับขี่ทั่วไป รูปเซลฟี่ ข้อมูลรถ + เล่มทะเบียน และรูปถ่ายรถ\n(ส่งอาหารและพัสดุ ไม่ต้องมีใบขับขี่สาธารณะ)',
             icon: Icons.restaurant_rounded,
           ),
           _buildTierCard(
@@ -736,7 +738,7 @@ class _TierSelectionView extends ConsumerWidget {
             selected: selected,
             title: 'รับส่งคน (RIDE)',
             description:
-                'เพิ่มใบขับขี่สาธารณะ รูปถ่ายรถ และ พ.ร.บ./ประกัน\n(ขับรับส่งผู้โดยสารเท่านั้น)',
+                'เพิ่มใบขับขี่สาธารณะ และ พ.ร.บ./ประกัน\n(ขับรับส่งผู้โดยสารเท่านั้น)',
             icon: Icons.two_wheeler_rounded,
           ),
           _buildTierCard(

@@ -269,5 +269,12 @@ void main() {
       );
       expect(find.byKey(const ValueKey('submit-gaps')), findsNothing);
     });
+
+    testWidgets('the FOOD card offers food and parcels', (tester) async {
+      await _pump(tester, const RegistrationState());
+      expect(find.text('ส่งอาหารและพัสดุ (FOOD)'), findsOneWidget);
+      expect(find.textContaining('ไม่ต้องมีใบขับขี่สาธารณะ'), findsOneWidget);
+      expect(find.textContaining('อาหารเท่านั้น'), findsNothing);
+    });
   });
 }
