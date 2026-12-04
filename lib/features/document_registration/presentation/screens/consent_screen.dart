@@ -64,13 +64,16 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
     final tier = state.selectedTier;
     // Consent is only reachable once every checklist item is done; summarise
     // them (profile + N documents + bank).
-    final docCount = tier == null ? null : registrationTotalSteps(tier) - 2;
+    final total = tier == null
+        ? null
+        : registrationTotalSteps(tier, server: state.server);
+    final docCount = total == null ? null : total - 2;
 
     return RegistrationScaffold(
       icon: Icons.draw_rounded,
       title: 'ยืนยันและส่งเอกสาร',
-      step: registrationStepNumber(tier, RegistrationItem.consent),
-      total: tier == null ? null : registrationTotalSteps(tier),
+      step: total,
+      total: total,
       bottom: RegistrationPrimaryButton(
         label: 'ส่งแบบฟอร์มลงทะเบียน',
         loading: state.isLoading,

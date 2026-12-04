@@ -153,10 +153,11 @@ class _BasicProfileFormScreenState
       step: registrationStepNumber(
         state.selectedTier,
         RegistrationItem.profile,
+        server: state.server,
       ),
       total: state.selectedTier == null
           ? null
-          : registrationTotalSteps(state.selectedTier!),
+          : registrationTotalSteps(state.selectedTier!, server: state.server),
       bottom: RegistrationPrimaryButton(
         label: 'บันทึก',
         loading: state.isLoading,

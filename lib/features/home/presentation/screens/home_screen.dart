@@ -1012,22 +1012,28 @@ class _OnlineButton extends ConsumerWidget {
           if (!context.mounted) return;
         }
 
-        try {
-          await ref.read(onlineStatusProvider.notifier).setStatus(newValue);
-
+        // What follows going online, also after the vehicle form let the
+        // driver on at the second try.
+        Future<void> afterOnline() async {
           // No "พร้อมรับงานแล้ว" snackbar: the button moving to the corner and
           // the status card saying กำลังค้นหางาน already say it.
-          if (context.mounted && newValue && ref.read(onlineStatusProvider).isOnline) {
-            // The driver just went online but can't share location if GPS is
-            // off or location is permanently denied — nudge them to Settings.
-            await _promptLocationIfNeeded(context, ref);
-            // Going online is never refused for credit (BE dev115); warn if
-            // the balance is low or cash jobs are blocked.
-            if (context.mounted) await _maybeShowCreditNotice(context, ref);
-            // Once: customers' in-app calls need the microphone (and the
-            // full-screen call permission on Android 14+) granted up front.
-            if (context.mounted) await primeCallPermissions(context, ref);
+          if (!context.mounted || !ref.read(onlineStatusProvider).isOnline) {
+            return;
           }
+          // The driver just went online but can't share location if GPS is
+          // off or location is permanently denied — nudge them to Settings.
+          await _promptLocationIfNeeded(context, ref);
+          // Going online is never refused for credit (BE dev115); warn if
+          // the balance is low or cash jobs are blocked.
+          if (context.mounted) await _maybeShowCreditNotice(context, ref);
+          // Once: customers' in-app calls need the microphone (and the
+          // full-screen call permission on Android 14+) granted up front.
+          if (context.mounted) await primeCallPermissions(context, ref);
+        }
+
+        try {
+          await ref.read(onlineStatusProvider.notifier).setStatus(newValue);
+          if (newValue) await afterOnline();
         } catch (e) {
           if (context.mounted && newValue) {
             bool isDocError = false;
@@ -1052,6 +1058,7 @@ class _OnlineButton extends ConsumerWidget {
                 refusal.missing,
                 goOnline: () =>
                     ref.read(onlineStatusProvider.notifier).setStatus(true),
+                onOnline: afterOnline,
               );
             } else if (isDocError) {
               showOnlineBlockedSheet(context);

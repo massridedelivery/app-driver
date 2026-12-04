@@ -209,10 +209,14 @@ class _BankAccountFormScreenState extends ConsumerState<BankAccountFormScreen> {
     return RegistrationScaffold(
       icon: Icons.account_balance_rounded,
       title: 'ข้อมูลบัญชีธนาคาร',
-      step: registrationStepNumber(state.selectedTier, RegistrationItem.bank),
+      step: registrationStepNumber(
+        state.selectedTier,
+        RegistrationItem.bank,
+        server: state.server,
+      ),
       total: state.selectedTier == null
           ? null
-          : registrationTotalSteps(state.selectedTier!),
+          : registrationTotalSteps(state.selectedTier!, server: state.server),
       bottom: RegistrationPrimaryButton(
         label: 'บันทึก',
         loading: state.isLoading,

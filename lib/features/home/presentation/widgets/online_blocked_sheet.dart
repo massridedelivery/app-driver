@@ -29,11 +29,13 @@ import 'package:massdrive/features/document_registration/presentation/widgets/op
 
 /// `vehicle_details_missing`: open the ข้อมูลรถ form with [missing]
 /// highlighted, and once it is saved try going online again. A second
-/// refusal is handled the same way (documents → the sheet).
+/// refusal is handled the same way (documents → the sheet). [onOnline] runs
+/// once the retry went through: what the caller does after going online.
 Future<void> fixVehicleThenGoOnline(
   BuildContext context,
   Set<String> missing, {
   required Future<void> Function() goOnline,
+  Future<void> Function()? onOnline,
 }) async {
   final saved = await openVehicleDetailsFix(
     GoRouter.of(context),
@@ -50,6 +52,7 @@ Future<void> fixVehicleThenGoOnline(
         context,
         refusal.missing,
         goOnline: goOnline,
+        onOnline: onOnline,
       );
     }
     if (refusal.code == 'documents_not_verified') {
@@ -61,7 +64,9 @@ Future<void> fixVehicleThenGoOnline(
         content: Text('ไม่สามารถเปิดรับงานได้ กรุณาลองใหม่อีกครั้ง'),
       ),
     );
+    return;
   }
+  await onOnline?.call();
 }
 
 /// What the driver must still do before going online, from

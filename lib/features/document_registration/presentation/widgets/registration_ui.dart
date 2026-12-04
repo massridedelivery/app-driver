@@ -76,17 +76,26 @@ List<RegistrationItem> checklistItemsFor(
   ];
 }
 
-/// Number of checklist items for [tier] (food 8, ride / both 9).
-int registrationTotalSteps(KycTier tier) => registrationItemsFor(tier).length;
+/// Number of checklist rows for [tier] (food 8, ride / both 9), plus what the
+/// [server] adds: the public licence asked of a food rider, and each required
+/// document this app has no step for.
+int registrationTotalSteps(KycTier tier, {ServerChecklist? server}) =>
+    checklistItemsFor(tier, server).length +
+    (server?.extraRequired.length ?? 0);
 
-/// 1-based position of [item] in the checklist for [tier], or null when the
-/// tier is unknown or the item isn't part of it. Consent counts as the last
-/// step (total / total).
-int? registrationStepNumber(KycTier? tier, RegistrationItem item) {
+/// 1-based position of [item] in the checklist for [tier] (as the [server]
+/// shapes it), or null when the tier is unknown or the item isn't part of it.
+/// Consent counts as the last step (total / total).
+int? registrationStepNumber(
+  KycTier? tier,
+  RegistrationItem item, {
+  ServerChecklist? server,
+}) {
   if (tier == null) return null;
-  final items = registrationItemsFor(tier);
-  if (item == RegistrationItem.consent) return items.length;
-  final i = items.indexOf(item);
+  if (item == RegistrationItem.consent) {
+    return registrationTotalSteps(tier, server: server);
+  }
+  final i = checklistItemsFor(tier, server).indexOf(item);
   return i < 0 ? null : i + 1;
 }
 

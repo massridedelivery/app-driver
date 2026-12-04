@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:massdrive/core/theme/brand_colors.dart';
+import 'package:massdrive/features/document_registration/domain/document_reupload.dart';
 import 'package:massdrive/features/document_registration/domain/models/registration_status.dart';
+import 'package:massdrive/features/document_registration/domain/online_gate.dart';
 import 'package:massdrive/features/document_registration/presentation/widgets/registration_ui.dart';
 
 void main() {
@@ -143,6 +145,71 @@ void main() {
       );
       expect(registrationStepNumber(KycTier.food, RegistrationItem.consent), 8);
       expect(registrationStepNumber(null, RegistrationItem.profile), isNull);
+    });
+
+    test('the server adds rows: every screen counts them', () {
+      ServerDoc doc(String type) => (
+        apiType: type,
+        type: documentTypeFromApi(type),
+        label: type,
+        required: true,
+        uploaded: false,
+        status: null,
+        reason: null,
+      );
+      // A food rider whom the office gave a passenger type.
+      final licence = ServerChecklist(
+        documents: [doc('public_transport_license')],
+        missingDocuments: const {},
+      );
+      expect(registrationTotalSteps(KycTier.food, server: licence), 9);
+      expect(
+        registrationStepNumber(
+          KycTier.food,
+          RegistrationItem.publicDrivingLicense,
+          server: licence,
+        ),
+        5,
+      );
+      // The rows after it move down one; consent is the last, 9/9.
+      expect(
+        registrationStepNumber(
+          KycTier.food,
+          RegistrationItem.vehicle,
+          server: licence,
+        ),
+        6,
+      );
+      expect(
+        registrationStepNumber(
+          KycTier.food,
+          RegistrationItem.bank,
+          server: licence,
+        ),
+        9,
+      );
+      expect(
+        registrationStepNumber(
+          KycTier.food,
+          RegistrationItem.consent,
+          server: licence,
+        ),
+        9,
+      );
+      // A required document this app has no step for is a row too.
+      final extra = ServerChecklist(
+        documents: [doc('criminal_record')],
+        missingDocuments: const {},
+      );
+      expect(registrationTotalSteps(KycTier.food, server: extra), 9);
+      expect(
+        registrationStepNumber(
+          KycTier.food,
+          RegistrationItem.consent,
+          server: extra,
+        ),
+        9,
+      );
     });
   });
 }

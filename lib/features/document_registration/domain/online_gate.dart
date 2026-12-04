@@ -51,6 +51,7 @@ const vehicleProfileFields = {
 class ServerChecklist {
   const ServerChecklist({
     this.isVerified = false,
+    this.tier,
     this.documents = const [],
     this.missingDocuments = const {},
     this.missingProfile = const {},
@@ -63,6 +64,7 @@ class ServerChecklist {
     final docs = json['documents'];
     return ServerChecklist(
       isVerified: json['is_verified'] == true,
+      tier: KycTier.fromApi(json['kyc_tier']?.toString()),
       documents: [
         for (final d in docs is List ? docs : const [])
           if (d is Map && '${d['type'] ?? ''}'.isNotEmpty) _serverDoc(d),
@@ -73,6 +75,10 @@ class ServerChecklist {
   }
 
   final bool isVerified;
+
+  /// The kind of work the server decided the documents by (`kyc_tier`); null
+  /// until the driver's pick is saved there.
+  final KycTier? tier;
   final List<ServerDoc> documents;
 
   /// Required types not sent, or sent back. A pending upload is not here,

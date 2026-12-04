@@ -19,6 +19,87 @@ ServerDoc doc(String type, {required bool required}) => (
 );
 
 void main() {
+  group('public licence the office switched off for passengers', () {
+    // The server leaves the licence out of its list when it doesn't ask it.
+    ServerChecklist list(KycTier? tier, {bool licence = false}) =>
+        ServerChecklist(
+          tier: tier,
+          documents: [
+            doc('id_card', required: true),
+            if (licence) doc('public_transport_license', required: true),
+          ],
+          missingDocuments: const {},
+        );
+    RegistrationState state(KycTier tier, ServerChecklist? server) =>
+        RegistrationState(selectedTier: tier, server: server);
+    const licence = DocumentType.publicDrivingLicense;
+
+    test('a list made for this kind of work, without it: not required', () {
+      expect(
+        state(KycTier.ride, list(KycTier.ride)).isRequired(licence),
+        isFalse,
+      );
+      expect(
+        state(KycTier.both, list(KycTier.both)).isRequired(licence),
+        isFalse,
+      );
+    });
+
+    test('listed as required: required', () {
+      expect(
+        state(
+          KycTier.ride,
+          list(KycTier.ride, licence: true),
+        ).isRequired(licence),
+        isTrue,
+      );
+    });
+
+    test('a list from before the pick was saved says nothing', () {
+      // No tier yet on the server, or the one picked before: the kind of
+      // work decides until the next read.
+      expect(state(KycTier.ride, list(null)).isRequired(licence), isTrue);
+      expect(
+        state(KycTier.ride, list(KycTier.food)).isRequired(licence),
+        isTrue,
+      );
+      expect(state(KycTier.ride, null).isRequired(licence), isTrue);
+      expect(
+        state(
+          KycTier.ride,
+          const ServerChecklist(
+            tier: KycTier.ride,
+            documents: [],
+            missingDocuments: {},
+          ),
+        ).isRequired(licence),
+        isTrue,
+      );
+      expect(state(KycTier.food, list(null)).isRequired(licence), isFalse);
+    });
+
+    test('the submit no longer waits for it', () {
+      const done = RegistrationState(
+        selectedTier: KycTier.ride,
+        isProfileComplete: true,
+        isProfilePhotoComplete: true,
+        isIdCardComplete: true,
+        isDrivingLicenseComplete: true,
+        isVehicleInfoComplete: true,
+        isVehiclePhotoComplete: true,
+        isInsuranceComplete: true,
+        isBankAccountComplete: true,
+      );
+      expect(done.isAllStepsExceptConsentCompleted, isFalse);
+      expect(
+        done
+            .copyWith(server: list(KycTier.ride))
+            .isAllStepsExceptConsentCompleted,
+        isTrue,
+      );
+    });
+  });
+
   test('food: what ride gives, minus the public licence', () {
     final items = registrationItemsFor(KycTier.food);
     expect(items, [
