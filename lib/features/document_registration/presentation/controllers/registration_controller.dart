@@ -445,6 +445,10 @@ class RegistrationController extends _$RegistrationController {
       return true;
     } catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: friendlyErrorMessage(e));
+      // The server may have refused for something the checklist didn't show
+      // (its list was made before the tier was saved): read it again, so the
+      // checklist says what is missing.
+      unawaited(refreshServerChecklist());
       return false;
     }
   }

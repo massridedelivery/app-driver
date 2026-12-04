@@ -246,10 +246,11 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
           : registrationStepNumber(
               state.selectedTier,
               RegistrationItem.fromDocument(widget.type),
+              server: state.server,
             ),
       total: _generic || state.selectedTier == null
           ? null
-          : registrationTotalSteps(state.selectedTier!),
+          : registrationTotalSteps(state.selectedTier!, server: state.server),
       bottom: RegistrationPrimaryButton(
         label: 'บันทึก',
         loading: state.isLoading,

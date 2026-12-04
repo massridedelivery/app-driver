@@ -212,10 +212,11 @@ class _VehicleInfoFormScreenState extends ConsumerState<VehicleInfoFormScreen> {
           : registrationStepNumber(
               state.selectedTier,
               RegistrationItem.vehicle,
+              server: state.server,
             ),
       total: widget.fix || state.selectedTier == null
           ? null
-          : registrationTotalSteps(state.selectedTier!),
+          : registrationTotalSteps(state.selectedTier!, server: state.server),
       bottom: RegistrationPrimaryButton(
         label: 'บันทึก',
         loading: state.isLoading,
