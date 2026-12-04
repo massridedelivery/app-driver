@@ -5,6 +5,7 @@ import 'package:massdrive/features/document_registration/domain/models/driver_do
 import 'package:massdrive/features/document_registration/domain/models/registration_status.dart';
 import 'package:massdrive/features/document_registration/domain/online_gate.dart';
 import 'package:massdrive/features/document_registration/domain/repositories/document_registration_repository.dart';
+import 'package:massdrive/features/document_registration/domain/work_upgrade.dart';
 import 'package:massdrive/features/profile/domain/profile_updates.dart';
 
 /// Documents still open after the admin sent them back — rejected, or sent
@@ -52,3 +53,27 @@ final serverChecklistProvider = FutureProvider.autoDispose<ServerChecklist?>((
     return null;
   }
 });
+
+/// GET /api/driver/work-upgrade: the kind of work a verified driver can add
+/// and what it asks. Read again after an upload and on a review push
+/// ([ProfileUpdates]). Null (nothing offered) when there is nothing to add,
+/// the backend has no such route yet, or the read failed.
+final workUpgradeProvider = FutureProvider.autoDispose<WorkUpgrade?>((
+  ref,
+) async {
+  void reload() => ref.invalidateSelf();
+  ProfileUpdates.instance.addListener(reload);
+  ref.onDispose(() => ProfileUpdates.instance.removeListener(reload));
+  try {
+    return await getIt<DocumentRegistrationRepository>().fetchWorkUpgrade();
+  } catch (_) {
+    return null;
+  }
+});
+
+/// Sends the request (POST /api/driver/work-upgrade). A provider so a test
+/// can stand in for the backend.
+final requestWorkUpgradeProvider =
+    Provider<Future<WorkUpgrade?> Function(KycTier target)>(
+      (ref) => getIt<DocumentRegistrationRepository>().requestWorkUpgrade,
+    );

@@ -8,6 +8,7 @@ import '../../domain/models/registration_status.dart';
 import '../../domain/models/vehicle_info.dart';
 import '../../domain/models/driver_document_model.dart';
 import '../../domain/online_gate.dart';
+import '../../domain/work_upgrade.dart';
 import '../../domain/repositories/document_registration_repository.dart';
 import '../sources/document_registration_api.dart';
 import '../../../profile/data/sources/profile_api_service.dart';
@@ -66,6 +67,18 @@ class DocumentRegistrationRepositoryImpl
   @override
   Future<ServerChecklist> fetchServerChecklist() async =>
       ServerChecklist.fromJson(await _api.fetchRegistrationChecklist());
+
+  @override
+  Future<WorkUpgrade?> fetchWorkUpgrade() async {
+    final json = await _api.fetchWorkUpgrade();
+    return json == null ? null : WorkUpgrade.fromJson(json);
+  }
+
+  @override
+  Future<WorkUpgrade?> requestWorkUpgrade(KycTier target) async {
+    final json = await _api.requestWorkUpgrade(target.api);
+    return json == null ? null : WorkUpgrade.fromJson(json);
+  }
 
   @override
   Future<String> getTemporaryViewUrl(String fileKey) async {

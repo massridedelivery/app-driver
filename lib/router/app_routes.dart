@@ -6,6 +6,7 @@ import 'package:massdrive/core/auth/session_notifier.dart';
 import 'package:massdrive/features/account_restricted/presentation/screens/account_restricted_screen.dart';
 import 'package:massdrive/core/constants/app_routes.dart';
 import 'package:massdrive/core/update/force_update_screen.dart';
+import 'package:massdrive/features/document_registration/presentation/screens/work_upgrade_screen.dart';
 import 'package:massdrive/core/update/update_check.dart';
 import 'package:massdrive/features/edit_profile/presentation/screens/edit_profile_screen.dart';
 import 'package:massdrive/features/home/presentation/screens/home_screen.dart';
@@ -337,6 +338,11 @@ class AppRouter {
         path: AppRoutes.serviceTypeNamedPage,
         pageBuilder: (context, state) =>
             const NoTransitionPage(child: ServiceTypeScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.workUpgradeNamedPage,
+        pageBuilder: (context, state) =>
+            const NoTransitionPage(child: WorkUpgradeScreen()),
       ),
       GoRoute(
         path: AppRoutes.settingNamedPage,

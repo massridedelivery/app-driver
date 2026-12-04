@@ -304,6 +304,31 @@ class DocumentRegistrationApi {
     return data is Map<String, dynamic> ? data : const {};
   }
 
+  /// GET /api/driver/work-upgrade: what adding a kind of work asks of this
+  /// driver. Null when the backend has no such route yet (404): the app then
+  /// offers nothing.
+  Future<Map<String, dynamic>?> fetchWorkUpgrade() async {
+    try {
+      final response = await dio.get(Endpoints.workUpgrade);
+      final data = response.data;
+      return data is Map<String, dynamic> ? data : null;
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
+  /// POST /api/driver/work-upgrade: asks the office to add [targetTier].
+  /// Returns the request as it now stands.
+  Future<Map<String, dynamic>?> requestWorkUpgrade(String targetTier) async {
+    final response = await dio.post(
+      Endpoints.workUpgrade,
+      data: {'target_tier': targetTier},
+    );
+    final data = response.data;
+    return data is Map<String, dynamic> ? data : null;
+  }
+
   /// Final registration submit (SCRUM-75). The driver token identifies the
   /// driver; [body] carries the accepted consents.
   Future<void> submitRegistration(Map<String, dynamic> body) async {

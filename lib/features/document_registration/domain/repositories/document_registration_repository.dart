@@ -6,6 +6,7 @@ import '../models/registration_status.dart';
 import '../models/vehicle_info.dart';
 import '../models/driver_document_model.dart';
 import '../online_gate.dart';
+import '../work_upgrade.dart';
 
 abstract class DocumentRegistrationRepository {
   Future<void> updateProfile(DriverProfileInfo info);
@@ -40,4 +41,12 @@ abstract class DocumentRegistrationRepository {
   /// this driver today (documents, missing documents and profile fields).
   Future<ServerChecklist> fetchServerChecklist();
   Future<String> getTemporaryViewUrl(String fileKey);
+
+  /// GET /api/driver/work-upgrade. Null when there is nothing to add, or the
+  /// backend doesn't offer it yet.
+  Future<WorkUpgrade?> fetchWorkUpgrade();
+
+  /// POST /api/driver/work-upgrade for [target]. Returns the request as it
+  /// now stands (null if the answer carried none: read it again).
+  Future<WorkUpgrade?> requestWorkUpgrade(KycTier target);
 }
