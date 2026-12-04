@@ -95,9 +95,17 @@ class VehicleFieldsController extends ChangeNotifier {
 /// ยี่ห้อและรุ่น · ปีจดทะเบียน · เลขทะเบียนรถ · จังหวัด · สีรถ, all required.
 /// Put it inside a [Form]; validating the form checks every field.
 class VehicleFields extends StatelessWidget {
-  const VehicleFields({super.key, required this.controller});
+  const VehicleFields({
+    super.key,
+    required this.controller,
+    this.requireModelYear = true,
+  });
 
   final VehicleFieldsController controller;
+
+  /// False when fixing what going online needs (plate, province, colour):
+  /// the model and year may stay empty then.
+  final bool requireModelYear;
 
   @override
   Widget build(BuildContext context) {
@@ -114,7 +122,7 @@ class VehicleFields extends StatelessWidget {
               context,
               hint: 'เช่น Honda Wave 110i',
             ),
-            validator: _required,
+            validator: requireModelYear ? _required : null,
           ),
         ),
         RegistrationField(
@@ -131,7 +139,7 @@ class VehicleFields extends StatelessWidget {
             decoration: registrationInputDecoration(context, hint: 'เช่น 2023'),
             validator: (v) {
               final t = (v ?? '').trim();
-              if (t.isEmpty) return _requiredMessage;
+              if (t.isEmpty) return requireModelYear ? _requiredMessage : null;
               return t.length == 4 ? null : 'กรุณากรอกปี 4 หลัก เช่น 2023';
             },
           ),

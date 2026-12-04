@@ -17,7 +17,20 @@ import '../widgets/registration_ui.dart';
 import '../widgets/vehicle_fields.dart';
 
 class VehicleInfoFormScreen extends ConsumerStatefulWidget {
-  const VehicleInfoFormScreen({super.key});
+  const VehicleInfoFormScreen({
+    super.key,
+    this.fix = false,
+    this.missing = const {},
+  });
+
+  /// Opened to fill in what going online needs (`vehicle_details_missing`,
+  /// or home's "อัปเดตข้อมูลก่อนรับงาน"): the current values filled in, the
+  /// empty ones highlighted, only the vehicle fields saved — no book, no
+  /// step number. Pops true once saved.
+  final bool fix;
+
+  /// The `missing_profile` vehicle fields (vehicle_plate, …).
+  final Set<String> missing;
 
   @override
   ConsumerState<VehicleInfoFormScreen> createState() =>
@@ -37,8 +50,15 @@ class _VehicleInfoFormScreenState extends ConsumerState<VehicleInfoFormScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final state = ref.read(registrationControllerProvider);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      var state = ref.read(registrationControllerProvider);
+      // Opened straight from home: nothing read yet, so read the saved
+      // vehicle (and whether the book is on file) before filling in.
+      if (state.vehicleInfo == null && state.remoteDocuments.isEmpty) {
+        await ref.read(registrationControllerProvider.notifier).fetchStatus();
+        if (!mounted) return;
+        state = ref.read(registrationControllerProvider);
+      }
       final vehicleInfo = state.vehicleInfo;
       if (vehicleInfo != null) {
         final old = _fields;
@@ -48,9 +68,18 @@ class _VehicleInfoFormScreenState extends ConsumerState<VehicleInfoFormScreen> {
 
       final savedDocumentPath =
           state.uploadedDocuments[DocumentType.vehicleRegistration];
-      if (savedDocumentPath != null && savedDocumentPath.isNotEmpty) {
+      if (!widget.fix &&
+          savedDocumentPath != null &&
+          savedDocumentPath.isNotEmpty) {
         setState(() {
           _selectedImage = File(savedDocumentPath);
+        });
+      }
+
+      // Show at once which fields going online is waiting for.
+      if (widget.fix && widget.missing.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _formKey.currentState?.validate();
         });
       }
     });
@@ -88,7 +117,32 @@ class _VehicleInfoFormScreenState extends ConsumerState<VehicleInfoFormScreen> {
       .remoteDocuments
       .containsKey(DocumentType.vehicleRegistration);
 
+  Future<void> _submitFix() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final notifier = ref.read(registrationControllerProvider.notifier);
+    final ok = await notifier.saveVehicleDetailsFix(_fields.value);
+    if (!mounted) return;
+    if (ok) {
+      context.pop(true);
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: AppColors.foundationRed800,
+        content: Text(
+          ref.read(registrationControllerProvider).errorMessage ??
+              'เกิดข้อผิดพลาดในการบันทึกข้อมูล',
+          style: AppTypography.caption3.copyWith(
+            color: AppColors.semanticGrayNeutralFgWhite,
+          ),
+        ),
+      ),
+    );
+  }
+
   void _submit() async {
+    if (widget.fix) return _submitFix();
     FocusManager.instance.primaryFocus?.unfocus();
     if (_formKey.currentState?.validate() ?? false) {
       if (_selectedImage == null && !_bookOnFile) {
@@ -122,7 +176,9 @@ class _VehicleInfoFormScreenState extends ConsumerState<VehicleInfoFormScreen> {
         } else {
           final error = ref.read(registrationControllerProvider).errorMessage;
           // Refused as too large: drop the photo so the driver takes it again.
-          if (ref.read(registrationControllerProvider.notifier).lastUploadTooLarge) {
+          if (ref
+              .read(registrationControllerProvider.notifier)
+              .lastUploadTooLarge) {
             setState(() => _selectedImage = null);
           }
           ScaffoldMessenger.of(context).showSnackBar(
@@ -147,12 +203,17 @@ class _VehicleInfoFormScreenState extends ConsumerState<VehicleInfoFormScreen> {
 
     return RegistrationScaffold(
       icon: Icons.two_wheeler_rounded,
-      title: 'ข้อมูลรถ และ สมุดคู่มือ',
-      step: registrationStepNumber(
-        state.selectedTier,
-        RegistrationItem.vehicle,
-      ),
-      total: state.selectedTier == null
+      title: widget.fix ? 'ข้อมูลรถ' : 'ข้อมูลรถ และ สมุดคู่มือ',
+      subtitle: widget.fix
+          ? 'กรอกข้อมูลรถให้ครบก่อนเริ่มรับงาน ร้านและลูกค้าจะเห็นทะเบียนและสีรถของคุณ'
+          : null,
+      step: widget.fix
+          ? null
+          : registrationStepNumber(
+              state.selectedTier,
+              RegistrationItem.vehicle,
+            ),
+      total: widget.fix || state.selectedTier == null
           ? null
           : registrationTotalSteps(state.selectedTier!),
       bottom: RegistrationPrimaryButton(
@@ -165,24 +226,26 @@ class _VehicleInfoFormScreenState extends ConsumerState<VehicleInfoFormScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            VehicleFields(controller: _fields),
+            VehicleFields(controller: _fields, requireModelYear: !widget.fix),
             const SizedBox(height: 4),
-            RegistrationUploadBox(
-              label: 'รูปถ่ายหน้าสมุดคู่มือจดทะเบียนรถ',
-              preview: _selectedImage != null
-                  ? Image.file(_selectedImage!, fit: BoxFit.cover)
-                  : state.remoteDocuments.containsKey(
-                      DocumentType.vehicleRegistration,
-                    )
-                  ? const _BookOnFile()
-                  : null,
-              previewHeight: 150,
-              onTap: _chooseAndPickImage,
-            ),
-            ExpiryDateField(
-              value: _registrationExpiry,
-              onChanged: (d) => setState(() => _registrationExpiry = d),
-            ),
+            if (!widget.fix) ...[
+              RegistrationUploadBox(
+                label: 'รูปถ่ายหน้าสมุดคู่มือจดทะเบียนรถ',
+                preview: _selectedImage != null
+                    ? Image.file(_selectedImage!, fit: BoxFit.cover)
+                    : state.remoteDocuments.containsKey(
+                        DocumentType.vehicleRegistration,
+                      )
+                    ? const _BookOnFile()
+                    : null,
+                previewHeight: 150,
+                onTap: _chooseAndPickImage,
+              ),
+              ExpiryDateField(
+                value: _registrationExpiry,
+                onChanged: (d) => setState(() => _registrationExpiry = d),
+              ),
+            ],
           ],
         ),
       ),

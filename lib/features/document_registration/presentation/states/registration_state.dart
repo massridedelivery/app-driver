@@ -4,6 +4,7 @@ import 'package:massdrive/features/document_registration/domain/models/vehicle_i
 import 'package:massdrive/features/document_registration/domain/models/driver_document_model.dart';
 
 import '../../domain/models/registration_status.dart';
+import '../../domain/online_gate.dart';
 
 class RegistrationState {
   final bool isLoading;
@@ -53,6 +54,12 @@ class RegistrationState {
   /// only what is still to do: a type with no upload has no row otherwise.
   final Set<DocumentType> missingDocuments;
 
+  /// GET /api/driver/registration/status as last read; null until read or
+  /// when it couldn't be. It says which documents this driver must give
+  /// (the office's switches and the kind of work), so it, not the tier,
+  /// decides which steps are required.
+  final ServerChecklist? server;
+
   const RegistrationState({
     this.isLoading = false,
     this.errorMessage,
@@ -74,7 +81,18 @@ class RegistrationState {
     this.uploadedDocuments = const {},
     this.remoteDocuments = const {},
     this.missingDocuments = const {},
+    this.server,
   });
+
+  /// Whether [type] is a required step: the server's `required` once read,
+  /// else what the kind of work asked for before the server said.
+  bool isRequired(DocumentType type) =>
+      server?.requires(type) ??
+      switch (type) {
+        DocumentType.publicDrivingLicense ||
+        DocumentType.insurance => selectedTier != KycTier.food,
+        _ => true,
+      };
 
   bool get isAllStepsExceptConsentCompleted {
     if (selectedTier == null) return false;
@@ -88,22 +106,24 @@ class RegistrationState {
       return false;
     }
 
-    // Tier specific requirements. Food gives the vehicle too (plate,
-    // province, colour and the registration book).
-    if (selectedTier == KycTier.food) {
-      return isVehicleInfoComplete;
-    } else if (selectedTier == KycTier.ride) {
-      return isPublicDrivingLicenseComplete &&
-          isVehicleInfoComplete &&
-          isVehiclePhotoComplete &&
-          isInsuranceComplete;
-    } else {
-      // BOTH
-      return isPublicDrivingLicenseComplete &&
-          isVehicleInfoComplete &&
-          isVehiclePhotoComplete &&
-          isInsuranceComplete;
+    // Every kind of work gives the vehicle (plate, province, colour and the
+    // book) and its photo, as passenger drivers always have.
+    if (!isVehicleInfoComplete || !isVehiclePhotoComplete) return false;
+
+    // The public licence (passengers only) and the insurance follow the
+    // server: the office switches them per kind of work.
+    if (isRequired(DocumentType.publicDrivingLicense) &&
+        !isPublicDrivingLicenseComplete) {
+      return false;
     }
+    if (isRequired(DocumentType.insurance) && !isInsuranceComplete) {
+      return false;
+    }
+
+    // And the server has nothing missing: `can_submit` before the consent
+    // screen sends the consent (a document the app has no step for counts
+    // here too).
+    return server?.readyToSubmit ?? true;
   }
 
   RegistrationState copyWith({
@@ -130,6 +150,7 @@ class RegistrationState {
     Map<DocumentType, String>? uploadedDocuments,
     Map<DocumentType, DriverDocumentModel>? remoteDocuments,
     Set<DocumentType>? missingDocuments,
+    ServerChecklist? server,
   }) {
     return RegistrationState(
       isLoading: isLoading ?? this.isLoading,
@@ -160,6 +181,7 @@ class RegistrationState {
       uploadedDocuments: uploadedDocuments ?? this.uploadedDocuments,
       remoteDocuments: remoteDocuments ?? this.remoteDocuments,
       missingDocuments: missingDocuments ?? this.missingDocuments,
+      server: server ?? this.server,
     );
   }
 }

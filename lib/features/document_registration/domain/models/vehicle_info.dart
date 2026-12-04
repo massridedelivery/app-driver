@@ -55,6 +55,20 @@ class VehicleInfo {
     };
   }
 
+  /// What going online needs fixed, for PUT /api/driver/profile: plate,
+  /// province and colour as typed (blank never sent), plus the model and
+  /// year only when changed from [before] and filled in. Vehicle fields only.
+  Map<String, dynamic> toDetailsFix(VehicleInfo? before) {
+    final changed = changesFrom(before);
+    return {
+      if (licensePlate.trim().isNotEmpty) 'vehicle_plate': licensePlate.trim(),
+      if (province.trim().isNotEmpty) 'vehicle_province': province.trim(),
+      if (color.trim().isNotEmpty) 'vehicle_color': color.trim(),
+      for (final k in const ['vehicle_model', 'vehicle_year'])
+        if (changed.containsKey(k)) k: changed[k],
+    };
+  }
+
   /// Only the fields that differ from [before], for an edit: an untouched
   /// field is left out (the backend keeps it) and an empty value is never
   /// sent, since "" would blank the stored one.

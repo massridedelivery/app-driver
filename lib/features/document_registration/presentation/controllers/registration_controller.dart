@@ -16,6 +16,7 @@ import '../../domain/models/vehicle_info.dart';
 import '../../domain/models/driver_document_model.dart';
 import '../../domain/document_photo.dart';
 import '../../domain/document_reupload.dart';
+import '../../domain/online_gate.dart';
 import 'rejected_documents_provider.dart';
 import '../../domain/repositories/document_registration_repository.dart';
 import '../states/registration_state.dart';
@@ -49,7 +50,26 @@ class RegistrationController extends _$RegistrationController {
         : state.copyWith(selectedTier: tier);
     // The back office shows it ("สมัครงาน") and the backend decides the
     // documents by it. Best effort here; the submit sends it again.
-    if (tier != null) unawaited(_saveTier(tier));
+    // The requirements change with it: read them again once it's saved.
+    if (tier != null) {
+      unawaited(
+        _saveTier(tier).then((saved) {
+          if (saved) return refreshServerChecklist();
+        }),
+      );
+    }
+  }
+
+  /// Re-reads registration/status alone (after the tier is saved). A failed
+  /// read keeps the last one.
+  Future<void> refreshServerChecklist() async {
+    try {
+      final server = await _repository.fetchServerChecklist();
+      if (!ref.mounted) return;
+      state = state.copyWith(server: server);
+    } catch (e) {
+      debugPrint('RegistrationController: registration status: $e');
+    }
   }
 
   Future<bool> _saveTier(KycTier tier) async {
@@ -139,16 +159,20 @@ class RegistrationController extends _$RegistrationController {
         registrationBookUploaded: isVehicleRegistrationComplete,
       );
 
-      // A verified driver sees only what is still to do; a required
-      // document never sent has no row of its own, so ask the server.
-      var missing = const <DocumentType>{};
-      if (statusInfo.status == RegistrationStateStatus.approved) {
-        try {
-          missing = await _repository.fetchMissingDocuments();
-        } catch (e) {
-          debugPrint('RegistrationController: missing documents: $e');
-        }
+      // What the server's rule asks of this driver (the office's switches,
+      // the kind of work): which steps are required, and — for a verified
+      // driver, whose screen lists only what is still to do — the required
+      // documents never sent, which have no row of their own.
+      ServerChecklist? server;
+      try {
+        server = await _repository.fetchServerChecklist();
+      } catch (e) {
+        debugPrint('RegistrationController: registration status: $e');
       }
+      final missing = <DocumentType>{
+        for (final t in server?.missingDocuments ?? const <String>{})
+          if (documentTypeFromApi(t) case final type?) type,
+      };
 
       // The kind of work chosen before (this or another install): skip the
       // picker. Once only, so going back to the picker sticks.
@@ -161,6 +185,7 @@ class RegistrationController extends _$RegistrationController {
         isLoading: false,
         selectedTier: state.selectedTier ?? savedTier,
         missingDocuments: missing,
+        server: server,
         overallStatus: statusInfo.status,
         remoteDocuments: remoteDocs,
         isProfileComplete: isProfileComplete,
@@ -178,6 +203,7 @@ class RegistrationController extends _$RegistrationController {
       );
       // The home banner shows what is still sent back.
       ref.invalidate(reuploadDocumentsProvider);
+      ref.invalidate(serverChecklistProvider);
     } catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: friendlyErrorMessage(e));
     }
@@ -204,11 +230,14 @@ class RegistrationController extends _$RegistrationController {
     }
   }
 
+  /// [docTypeOverride]: a type this app has no step for, sent as is; [type]
+  /// is then only a placeholder and nothing is cached under it.
   Future<bool> uploadDocument(
     File file,
     DocumentType type, {
     String? docNumber,
     DateTime? expiryDate,
+    String? docTypeOverride,
   }) async {
     lastUploadTooLarge = false;
     state = state.copyWith(isLoading: true, errorMessage: null);
@@ -228,7 +257,12 @@ class RegistrationController extends _$RegistrationController {
         category: category,
         docNumber: docNumber,
         expiryDate: expiryDate,
+        docTypeOverride: docTypeOverride,
       );
+      if (docTypeOverride != null) {
+        await fetchStatus();
+        return true;
+      }
 
       final updatedDocs = Map<DocumentType, String>.from(
         state.uploadedDocuments,
@@ -273,7 +307,28 @@ class RegistrationController extends _$RegistrationController {
           );
     // The home banner turns from "ต้องอัปโหลดใหม่" to "รอตรวจสอบ" now too.
     ref.invalidate(reuploadDocumentsProvider);
+    ref.invalidate(serverChecklistProvider);
     return {...state.remoteDocuments, type: registered};
+  }
+
+  /// Saves only the vehicle fields going online asked for (plate, province,
+  /// colour; model and year if changed). No book: it is a document of its
+  /// own. Returns false and sets [RegistrationState.errorMessage] on failure.
+  Future<bool> saveVehicleDetailsFix(VehicleInfo info) async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      final fields = info.toDetailsFix(state.vehicleInfo);
+      if (fields.isNotEmpty) await _repository.updateVehicleFields(fields);
+      state = state.copyWith(isLoading: false, vehicleInfo: info);
+      unawaited(fetchStatus());
+      return true;
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: friendlyErrorMessage(e),
+      );
+      return false;
+    }
   }
 
   Future<bool> submitVehicleDetails(

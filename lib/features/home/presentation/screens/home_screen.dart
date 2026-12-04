@@ -340,6 +340,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         }
         // A document may have been reviewed while the app was away.
         if (mounted) ref.invalidate(reuploadDocumentsProvider);
+        // The office may have switched a document on meanwhile.
+        if (mounted) ref.invalidate(serverChecklistProvider);
       },
     );
 
@@ -1042,7 +1044,16 @@ class _OnlineButton extends ConsumerWidget {
               isDocError = true;
             }
 
-            if (isDocError) {
+            final refusal = onlineRefusalOf(e);
+            if (refusal.code == 'vehicle_details_missing') {
+              // Documents are fine; plate, province or colour is empty.
+              await fixVehicleThenGoOnline(
+                context,
+                refusal.missing,
+                goOnline: () =>
+                    ref.read(onlineStatusProvider.notifier).setStatus(true),
+              );
+            } else if (isDocError) {
               showOnlineBlockedSheet(context);
             } else {
               ScaffoldMessenger.of(context).showSnackBar(

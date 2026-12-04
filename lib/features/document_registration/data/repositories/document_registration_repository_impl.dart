@@ -7,7 +7,6 @@ import '../../domain/models/driver_profile_info.dart';
 import '../../domain/models/registration_status.dart';
 import '../../domain/models/vehicle_info.dart';
 import '../../domain/models/driver_document_model.dart';
-import '../../domain/document_reupload.dart';
 import '../../domain/online_gate.dart';
 import '../../domain/repositories/document_registration_repository.dart';
 import '../sources/document_registration_api.dart';
@@ -65,18 +64,8 @@ class DocumentRegistrationRepositoryImpl
   }
 
   @override
-  Future<Set<DocumentType>> fetchMissingDocuments() async {
-    final data = await _api.fetchRegistrationChecklist();
-    final raw = data['missing_documents'];
-    return {
-      for (final t in raw is List ? raw : const [])
-        if (documentTypeFromApi('$t') case final type?) type,
-    };
-  }
-
-  @override
-  Future<List<GateDoc>> fetchOnlineBlockers() async =>
-      onlineBlockers(await _api.fetchRegistrationChecklist());
+  Future<ServerChecklist> fetchServerChecklist() async =>
+      ServerChecklist.fromJson(await _api.fetchRegistrationChecklist());
 
   @override
   Future<String> getTemporaryViewUrl(String fileKey) async {
@@ -91,6 +80,11 @@ class DocumentRegistrationRepositoryImpl
   @override
   Future<void> submitVehicleDetails(VehicleInfo info) async {
     await _profileApi.updateProfile(info.toProfileUpdate());
+  }
+
+  @override
+  Future<void> updateVehicleFields(Map<String, dynamic> fields) async {
+    await _profileApi.updateProfile(fields);
   }
 
   @override

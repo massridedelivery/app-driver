@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:massdrive/core/constants/app_colors.dart';
@@ -9,39 +10,104 @@ import 'package:massdrive/features/document_registration/domain/online_gate.dart
 import 'package:massdrive/features/document_registration/domain/repositories/document_registration_repository.dart';
 import 'package:massdrive/features/document_registration/presentation/widgets/open_document_upload.dart';
 
-/// Shown when POST /api/driver/online answers 403 `documents_not_verified`.
+/// Why POST /api/driver/online refused: the body's `code`
+/// (`documents_not_verified`, `vehicle_details_missing`, …) and, for the
+/// vehicle, its `missing_profile` fields. Null code for anything else.
+({String? code, Set<String> missing}) onlineRefusalOf(Object error) {
+  if (error is DioException && error.response?.statusCode == 403) {
+    final data = error.response?.data;
+    if (data is Map) {
+      final missing = data['missing_profile'];
+      return (
+        code: data['code'] as String?,
+        missing: {for (final f in missing is List ? missing : const []) '$f'},
+      );
+    }
+  }
+  return (code: null, missing: const {});
+}
+
+/// `vehicle_details_missing`: open the ข้อมูลรถ form with [missing]
+/// highlighted, and once it is saved try going online again. A second
+/// refusal is handled the same way (documents → the sheet).
+Future<void> fixVehicleThenGoOnline(
+  BuildContext context,
+  Set<String> missing, {
+  required Future<void> Function() goOnline,
+}) async {
+  final saved = await openVehicleDetailsFix(
+    GoRouter.of(context),
+    missing: missing,
+  );
+  if (!saved || !context.mounted) return;
+  try {
+    await goOnline();
+  } catch (e) {
+    if (!context.mounted) return;
+    final refusal = onlineRefusalOf(e);
+    if (refusal.code == 'vehicle_details_missing') {
+      return fixVehicleThenGoOnline(
+        context,
+        refusal.missing,
+        goOnline: goOnline,
+      );
+    }
+    if (refusal.code == 'documents_not_verified') {
+      await showOnlineBlockedSheet(context);
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('ไม่สามารถเปิดรับงานได้ กรุณาลองใหม่อีกครั้ง'),
+      ),
+    );
+  }
+}
+
+/// What the driver must still do before going online, from
+/// registration/status: send a document that is missing or sent back, wait
+/// for one under review, fill in the vehicle (plate, province, colour).
 ///
-/// Lists what the server's rule still needs, from registration/status, so a
-/// driver — verified or not — knows what to do: send a document that is
-/// missing or sent back, or wait for one under review. The old sheet only
-/// said "ยังไม่ได้รับการอนุมัติ" and a verified food rider had no way on.
+/// Shown when POST /api/driver/online answers 403 `documents_not_verified`
+/// (verified or not: the office can switch a document on later), and from
+/// home's "อัปเดตข้อมูลก่อนรับงาน" ([update]). The old sheet only said
+/// "ยังไม่ได้รับการอนุมัติ" and a verified food rider had no way on.
 Future<void> showOnlineBlockedSheet(
   BuildContext context, {
-  Future<List<GateDoc>> Function()? load,
+  Future<ServerChecklist> Function()? load,
+  bool update = false,
 }) {
   return showModalBottomSheet(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
     builder: (_) => OnlineBlockedSheet(
+      update: update,
       load:
           load ??
-          () => getIt<DocumentRegistrationRepository>().fetchOnlineBlockers(),
+          () => getIt<DocumentRegistrationRepository>().fetchServerChecklist(),
     ),
   );
 }
 
 class OnlineBlockedSheet extends StatefulWidget {
-  const OnlineBlockedSheet({super.key, required this.load});
+  const OnlineBlockedSheet({
+    super.key,
+    required this.load,
+    this.update = false,
+  });
 
-  final Future<List<GateDoc>> Function() load;
+  final Future<ServerChecklist> Function() load;
+
+  /// Opened from home before any refusal: says "update", not "refused".
+  final bool update;
 
   @override
   State<OnlineBlockedSheet> createState() => _OnlineBlockedSheetState();
 }
 
 class _OnlineBlockedSheetState extends State<OnlineBlockedSheet> {
-  late final Future<List<GateDoc>> _blockers = widget.load();
+  late final Future<ServerChecklist> _checklist = widget.load();
 
   @override
   Widget build(BuildContext context) {
@@ -62,8 +128,8 @@ class _OnlineBlockedSheetState extends State<OnlineBlockedSheet> {
         24,
         24 + MediaQuery.of(context).viewPadding.bottom,
       ),
-      child: FutureBuilder<List<GateDoc>>(
-        future: _blockers,
+      child: FutureBuilder<ServerChecklist>(
+        future: _checklist,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
             return const SizedBox(
@@ -72,10 +138,14 @@ class _OnlineBlockedSheetState extends State<OnlineBlockedSheet> {
             );
           }
           // Status unreadable: fall back to the checklist.
-          if (snap.hasError) return const _Fallback();
-          final docs = snap.data ?? const [];
-          if (docs.isEmpty) return const _NoWorkType();
-          return _Blockers(docs: docs);
+          if (snap.hasError || snap.data == null) return const _Fallback();
+          final checklist = snap.data!;
+          final docs = checklist.blockers;
+          final vehicle = checklist.missingVehicleFields;
+          if (docs.isEmpty && vehicle.isEmpty) {
+            return widget.update ? const _AllDone() : const _NoWorkType();
+          }
+          return _Blockers(docs: docs, vehicle: vehicle, update: widget.update);
         },
       ),
     );
@@ -83,40 +153,86 @@ class _OnlineBlockedSheetState extends State<OnlineBlockedSheet> {
 }
 
 class _Blockers extends StatelessWidget {
-  const _Blockers({required this.docs});
+  const _Blockers({
+    required this.docs,
+    required this.vehicle,
+    required this.update,
+  });
 
   final List<GateDoc> docs;
+  final Set<String> vehicle;
+  final bool update;
 
   @override
   Widget build(BuildContext context) {
-    final waitingOnly = docs.every((d) => d.state == GateDocState.pending);
+    final waitingOnly =
+        vehicle.isEmpty && docs.every((d) => d.state == GateDocState.pending);
+    final (icon, title, body) = waitingOnly
+        ? (
+            Icons.hourglass_top_rounded,
+            'รอเจ้าหน้าที่ตรวจเอกสาร',
+            'เอกสารด้านล่างส่งแล้ว เริ่มรับงานได้เมื่อเจ้าหน้าที่อนุมัติ',
+          )
+        : update
+        ? (
+            Icons.assignment_late_rounded,
+            'อัปเดตข้อมูลก่อนรับงาน',
+            'กรอกข้อมูลและส่งเอกสารด้านล่างให้ครบ เมื่อเจ้าหน้าที่อนุมัติแล้วจึงจะเริ่มรับงานได้',
+          )
+        : (
+            Icons.warning_amber_rounded,
+            'ยังเริ่มรับงานไม่ได้ ข้อมูลยังไม่ครบ',
+            'กรอกข้อมูลและส่งเอกสารด้านล่างให้ครบ และรอเจ้าหน้าที่อนุมัติ จึงจะเริ่มรับงานได้',
+          );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Header(
-          icon: waitingOnly
-              ? Icons.hourglass_top_rounded
-              : Icons.warning_amber_rounded,
-          title: waitingOnly
-              ? 'รอเจ้าหน้าที่ตรวจเอกสาร'
-              : 'ยังเริ่มรับงานไม่ได้ เอกสารยังไม่ครบ',
-          body: waitingOnly
-              ? 'เอกสารด้านล่างส่งแล้ว เริ่มรับงานได้เมื่อเจ้าหน้าที่อนุมัติ'
-              : 'ส่งเอกสารด้านล่างให้ครบ และรอเจ้าหน้าที่อนุมัติ จึงจะเริ่มรับงานได้',
-        ),
+        _Header(icon: icon, title: title, body: body),
         const SizedBox(height: 20),
         Flexible(
-          child: ListView.separated(
+          child: ListView(
             shrinkWrap: true,
-            itemCount: docs.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (_, i) => _DocRow(doc: docs[i]),
+            children: [
+              if (vehicle.isNotEmpty) _VehicleRow(missing: vehicle),
+              for (final d in docs) _DocRow(doc: d),
+            ],
           ),
         ),
         const SizedBox(height: 20),
         const _CloseButton(),
       ],
+    );
+  }
+}
+
+/// Plate, province and colour, by the names the ข้อมูลรถ form uses.
+String vehicleFieldLabel(String field) => switch (field) {
+  'vehicle_plate' => 'เลขทะเบียนรถ',
+  'vehicle_province' => 'จังหวัด',
+  'vehicle_color' => 'สีรถ',
+  _ => field,
+};
+
+class _VehicleRow extends StatelessWidget {
+  const _VehicleRow({required this.missing});
+
+  final Set<String> missing;
+
+  @override
+  Widget build(BuildContext context) {
+    final fields = [
+      for (final f in vehicleProfileFields)
+        if (missing.contains(f)) vehicleFieldLabel(f),
+    ];
+    return _Row(
+      rowKey: const ValueKey('online-blocker-vehicle'),
+      title: 'ข้อมูลรถ',
+      status: 'ยังไม่ได้กรอก: ${fields.join(', ')}',
+      statusColor: AppColors.foundationOrange600,
+      action: 'กรอกข้อมูล',
+      actionKey: const ValueKey('online-blocker-fill-vehicle'),
+      onAction: (router) => openVehicleDetailsFix(router, missing: missing),
     );
   }
 }
@@ -128,16 +244,67 @@ class _DocRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    final type = doc.type;
-    final canSend = doc.state != GateDocState.pending && type != null;
     final (statusText, statusColor) = switch (doc.state) {
       GateDocState.missing => ('ยังไม่ได้ส่ง', AppColors.foundationOrange600),
       GateDocState.rejected => ('ถูกส่งกลับ', AppColors.semanticErrorFgHigh),
-      GateDocState.pending => ('รอเจ้าหน้าที่ตรวจ', palette.textSecondary),
+      GateDocState.pending => (
+        'ส่งแล้ว รอเจ้าหน้าที่ตรวจ',
+        context.palette.textSecondary,
+      ),
     };
+    final type = doc.type;
+    return _Row(
+      rowKey: ValueKey('online-blocker-${doc.apiType}'),
+      title: doc.label,
+      status: statusText,
+      statusColor: statusColor,
+      reason: doc.reason,
+      // Pending: wait. Otherwise send it; a type this app has no screen for
+      // goes through the generic photo upload.
+      action: doc.state == GateDocState.pending ? null : 'ส่งเอกสาร',
+      actionKey: ValueKey('online-blocker-send-${doc.apiType}'),
+      onAction: (router) => type != null
+          ? openDocumentUploadWith(router, type)
+          : openGenericDocumentUploadWith(
+              router,
+              apiType: doc.apiType,
+              label: doc.label,
+            ),
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row({
+    required this.rowKey,
+    required this.title,
+    required this.status,
+    required this.statusColor,
+    required this.action,
+    required this.actionKey,
+    required this.onAction,
+    this.reason,
+  });
+
+  final Key rowKey;
+  final String title;
+  final String status;
+  final Color statusColor;
+  final String? reason;
+
+  /// The button's label; null for none.
+  final String? action;
+  final Key actionKey;
+
+  /// Runs after the sheet is closed, with the router taken before.
+  final void Function(GoRouter router) onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
     return Container(
-      key: ValueKey('online-blocker-${doc.apiType}'),
+      key: rowKey,
+      margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
       decoration: BoxDecoration(
         color: palette.sheetAlt,
@@ -151,17 +318,17 @@ class _DocRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  doc.label,
+                  title,
                   style: AppTypography.label2.copyWith(
                     color: palette.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  statusText,
+                  status,
                   style: AppTypography.caption3.copyWith(color: statusColor),
                 ),
-                if (doc.reason case final reason?) ...[
+                if (reason case final reason?) ...[
                   const SizedBox(height: 2),
                   Text(
                     'เหตุผล: $reason',
@@ -174,14 +341,14 @@ class _DocRow extends StatelessWidget {
               ],
             ),
           ),
-          if (canSend) ...[
+          if (action case final label?) ...[
             const SizedBox(width: 12),
             ElevatedButton(
-              key: ValueKey('online-blocker-send-${doc.apiType}'),
+              key: actionKey,
               onPressed: () {
                 final router = GoRouter.of(context);
                 Navigator.pop(context);
-                openDocumentUploadWith(router, type);
+                onAction(router);
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.foundationOrange600,
@@ -195,7 +362,7 @@ class _DocRow extends StatelessWidget {
                 elevation: 0,
               ),
               child: Text(
-                'ส่งเอกสาร',
+                label,
                 style: AppTypography.label3.copyWith(
                   color: Colors.white,
                   fontWeight: FontWeight.bold,
@@ -205,6 +372,28 @@ class _DocRow extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Opened from home but nothing is missing any more (sent meanwhile).
+class _AllDone extends StatelessWidget {
+  const _AllDone();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Header(
+          icon: Icons.check_circle_rounded,
+          title: 'ข้อมูลครบแล้ว',
+          body: 'ไม่มีข้อมูลหรือเอกสารที่ต้องส่งเพิ่ม',
+        ),
+        SizedBox(height: 28),
+        _CloseButton(),
+      ],
     );
   }
 }
