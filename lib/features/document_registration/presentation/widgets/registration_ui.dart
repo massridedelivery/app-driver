@@ -6,6 +6,7 @@ import 'package:massdrive/core/constants/app_typography.dart';
 import 'package:massdrive/core/theme/brand_colors.dart';
 
 import '../../domain/models/registration_status.dart';
+import '../../domain/online_gate.dart';
 
 // Shared building blocks for the driver registration flow ("design E – white
 // header", red / white / charcoal). Every screen in the flow composes these so
@@ -57,6 +58,23 @@ List<RegistrationItem> registrationItemsFor(KycTier tier) => [
   RegistrationItem.insurance,
   RegistrationItem.bank,
 ];
+
+/// The checklist rows: [registrationItemsFor], plus the public transport
+/// licence when the server requires it of a food rider (the office enabled a
+/// passenger vehicle type), so every document the server requires has a row.
+List<RegistrationItem> checklistItemsFor(
+  KycTier tier,
+  ServerChecklist? server,
+) {
+  final own = registrationItemsFor(tier);
+  return [
+    for (final i in registrationItemsFor(KycTier.both))
+      if (own.contains(i) ||
+          (i == RegistrationItem.publicDrivingLicense &&
+              server?.requires(DocumentType.publicDrivingLicense) == true))
+        i,
+  ];
+}
 
 /// Number of checklist items for [tier] (food 8, ride / both 9).
 int registrationTotalSteps(KycTier tier) => registrationItemsFor(tier).length;

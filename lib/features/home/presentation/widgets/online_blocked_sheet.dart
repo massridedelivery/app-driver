@@ -206,14 +206,6 @@ class _Blockers extends StatelessWidget {
   }
 }
 
-/// Plate, province and colour, by the names the ข้อมูลรถ form uses.
-String vehicleFieldLabel(String field) => switch (field) {
-  'vehicle_plate' => 'เลขทะเบียนรถ',
-  'vehicle_province' => 'จังหวัด',
-  'vehicle_color' => 'สีรถ',
-  _ => field,
-};
-
 class _VehicleRow extends StatelessWidget {
   const _VehicleRow({required this.missing});
 
