@@ -96,6 +96,26 @@ class _RegistrationChecklistScreenState
   void _openDocument(BuildContext context, DocumentType type) =>
       openDocumentUpload(context, type);
 
+  void _openGap(BuildContext context, SubmitGap gap) {
+    switch (gap.kind) {
+      case SubmitGapKind.profile:
+        context.push('/document-registration/basic-profile');
+      case SubmitGapKind.vehicle:
+        context.push('/document-registration/vehicle-info');
+      case SubmitGapKind.document:
+        final type = gap.type;
+        if (type != null) {
+          openDocumentUpload(context, type);
+        } else {
+          openGenericDocumentUpload(
+            context,
+            apiType: gap.apiType!,
+            label: gap.label,
+          );
+        }
+    }
+  }
+
   List<_StepSpec> _steps(BuildContext context, RegistrationState state) {
     _StepSpec doc(
       RegistrationItem item,
@@ -159,11 +179,11 @@ class _RegistrationChecklistScreenState
       RegistrationItem.vehicle: (
         item: RegistrationItem.vehicle,
         title: 'ข้อมูลรถ และ สมุดคู่มือ',
-        // Use vehicleRegistration doc status; fall back to 'approved' if
-        // profile data filled but no doc yet.
-        status:
-            state.remoteDocuments[DocumentType.vehicleRegistration]?.status ??
-            (state.isVehicleInfoComplete ? 'approved' : null),
+        status: vehicleRowStatus(
+          bookStatus:
+              state.remoteDocuments[DocumentType.vehicleRegistration]?.status,
+          complete: state.isVehicleInfoComplete,
+        ),
         rejectionReason: state
             .remoteDocuments[DocumentType.vehicleRegistration]
             ?.rejectionReason,
@@ -193,7 +213,8 @@ class _RegistrationChecklistScreenState
       ),
     };
     return [
-      for (final i in registrationItemsFor(state.selectedTier!)) steps[i]!,
+      for (final i in checklistItemsFor(state.selectedTier!, state.server))
+        steps[i]!,
       // A document the office requires that this app has no step for: by
       // the server's label, through the generic upload.
       for (final d in state.server?.extraRequired ?? const <ServerDoc>[])
@@ -255,6 +276,13 @@ class _RegistrationChecklistScreenState
         .where((s) => s.status == 'approved' || s.status == 'pending')
         .length;
     final loading = state.isLoading && !state.isProfileComplete;
+    // Every row looks done yet the button stays off: say what the server
+    // still misses, each a way to fill it.
+    final stuck =
+        !state.isAllStepsExceptConsentCompleted &&
+        steps.every(
+          (s) => s.optional || s.status == 'approved' || s.status == 'pending',
+        );
 
     return RegistrationScaffold(
       icon: Icons.checklist_rounded,
@@ -286,6 +314,14 @@ class _RegistrationChecklistScreenState
               children: [
                 for (var i = 0; i < steps.length; i++)
                   _buildStepItem(context, number: i + 1, spec: steps[i]),
+                if (stuck)
+                  _SubmitGapsCard(
+                    gaps: state.server == null
+                        ? const []
+                        : submitGaps(state.server!),
+                    onOpen: (gap) => _openGap(context, gap),
+                    onRefresh: _refresh,
+                  ),
                 // Optional: whoever referred this driver. Offered before and
                 // after the documents are sent, while the backend allows it.
                 const ReferralCodeCard(padding: EdgeInsets.only(top: 16)),
@@ -348,6 +384,93 @@ class _RegistrationChecklistScreenState
                 ),
               );
             },
+    );
+  }
+}
+
+/// The ข้อมูลรถ row: the book's status once the plate, province and colour
+/// are saved too. Fields still empty (an older app saved only the plate, or
+/// the server cleared one) make it a step to do again, even with the book
+/// sent, unless the book itself was sent back.
+String? vehicleRowStatus({
+  required String? bookStatus,
+  required bool complete,
+}) {
+  if (complete) return bookStatus ?? 'approved';
+  return bookStatus == 'rejected' ? 'rejected' : null;
+}
+
+/// Under the rows when they all look done but "ดำเนินการต่อ" is still off:
+/// what registration/status still misses, each tappable, and a re-read.
+class _SubmitGapsCard extends StatelessWidget {
+  const _SubmitGapsCard({
+    required this.gaps,
+    required this.onOpen,
+    required this.onRefresh,
+  });
+
+  final List<SubmitGap> gaps;
+  final void Function(SubmitGap gap) onOpen;
+  final Future<void> Function() onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    return Container(
+      key: const ValueKey('submit-gaps'),
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      decoration: BoxDecoration(
+        color: brand.badBg,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            gaps.isEmpty
+                ? 'ข้อมูลในระบบยังไม่ครบ'
+                : 'ยังส่งใบสมัครไม่ได้ ระบบยังขาด',
+            style: AppTypography.label1.copyWith(color: brand.bad),
+          ),
+          const SizedBox(height: 4),
+          if (gaps.isEmpty)
+            Text(
+              'ลองโหลดข้อมูลใหม่ ถ้ายังไม่ได้ กรุณาติดต่อเจ้าหน้าที่',
+              style: AppTypography.body2.copyWith(color: brand.text2),
+            ),
+          for (final gap in gaps)
+            InkWell(
+              key: ValueKey('submit-gap-${gap.key}'),
+              onTap: () => onOpen(gap),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        gap.label,
+                        style: AppTypography.body2.copyWith(color: brand.text1),
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: brand.text2),
+                  ],
+                ),
+              ),
+            ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              key: const ValueKey('submit-gaps-refresh'),
+              onPressed: onRefresh,
+              child: Text(
+                'โหลดใหม่',
+                style: AppTypography.label2.copyWith(color: brand.bad),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

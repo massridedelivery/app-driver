@@ -126,6 +126,89 @@ class ServerChecklist {
 List<GateDoc> onlineBlockers(Map<String, dynamic> status) =>
     ServerChecklist.fromJson(status).blockers;
 
+/// Plate, province and colour, by the names the ข้อมูลรถ form uses.
+String vehicleFieldLabel(String field) => switch (field) {
+  'vehicle_plate' => 'เลขทะเบียนรถ',
+  'vehicle_province' => 'จังหวัด',
+  'vehicle_color' => 'สีรถ',
+  _ => field,
+};
+
+/// Name and birth date, by the names the ข้อมูลส่วนตัว form uses.
+String profileFieldLabel(String field) => switch (field) {
+  'first_name' => 'ชื่อ',
+  'last_name' => 'นามสกุล',
+  'date_of_birth' => 'วันเกิด',
+  _ => field,
+};
+
+/// Where a [SubmitGap] is filled in.
+enum SubmitGapKind { profile, vehicle, document }
+
+/// One thing registration/status still misses, as the checklist names it.
+/// [type] is null for a document this app has no step for: it is sent
+/// through the generic upload as [apiType].
+typedef SubmitGap = ({
+  String key,
+  String label,
+  SubmitGapKind kind,
+  DocumentType? type,
+  String? apiType,
+});
+
+/// What keeps `can_submit` false besides the consent, in the checklist's
+/// words: the personal fields, the vehicle fields, then each document. Shown
+/// when every row looks done but the server still says no, so the driver is
+/// never left with a dead "ดำเนินการต่อ" and nothing to tap.
+List<SubmitGap> submitGaps(ServerChecklist server) {
+  final profile = [
+    for (final f in server.missingProfile)
+      if (!vehicleProfileFields.contains(f)) profileFieldLabel(f),
+  ];
+  final vehicle = [
+    for (final f in vehicleProfileFields)
+      if (server.missingProfile.contains(f)) vehicleFieldLabel(f),
+  ];
+  ServerDoc? listed(String apiType) {
+    for (final d in server.documents) {
+      if (d.apiType == apiType) return d;
+    }
+    return null;
+  }
+
+  return [
+    if (profile.isNotEmpty)
+      (
+        key: 'profile',
+        label: 'ข้อมูลส่วนตัว: ${profile.join(', ')}',
+        kind: SubmitGapKind.profile,
+        type: null,
+        apiType: null,
+      ),
+    if (vehicle.isNotEmpty)
+      (
+        key: 'vehicle',
+        label: 'ข้อมูลรถ: ${vehicle.join(', ')}',
+        kind: SubmitGapKind.vehicle,
+        type: null,
+        apiType: null,
+      ),
+    for (final apiType in server.missingDocuments)
+      (
+        key: apiType,
+        label:
+            listed(apiType)?.label ??
+            switch (documentTypeFromApi(apiType)) {
+              final t? => documentTitle(t),
+              null => apiType,
+            },
+        kind: SubmitGapKind.document,
+        type: documentTypeFromApi(apiType),
+        apiType: apiType,
+      ),
+  ];
+}
+
 ServerDoc _serverDoc(Map d) {
   final apiType = '${d['type']}';
   final type = documentTypeFromApi(apiType);
