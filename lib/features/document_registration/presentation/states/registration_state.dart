@@ -86,13 +86,26 @@ class RegistrationState {
 
   /// Whether [type] is a required step: the server's `required` once read,
   /// else what the kind of work asked for before the server said.
-  bool isRequired(DocumentType type) =>
-      server?.requires(type) ??
-      switch (type) {
-        DocumentType.publicDrivingLicense ||
-        DocumentType.insurance => selectedTier != KycTier.food,
-        _ => true,
-      };
+  ///
+  /// The server leaves the public transport licence out of its list when it
+  /// doesn't ask it (food riders, or the office switched it off for
+  /// passengers). A licence not in a list made for this very kind of work is
+  /// not required; a list made before the pick was saved there says nothing.
+  bool isRequired(DocumentType type) {
+    final listed = server?.requires(type);
+    if (listed != null) return listed;
+    if (type == DocumentType.publicDrivingLicense &&
+        selectedTier != null &&
+        server?.tier == selectedTier &&
+        server!.documents.isNotEmpty) {
+      return false;
+    }
+    return switch (type) {
+      DocumentType.publicDrivingLicense ||
+      DocumentType.insurance => selectedTier != KycTier.food,
+      _ => true,
+    };
+  }
 
   bool get isAllStepsExceptConsentCompleted {
     if (selectedTier == null) return false;

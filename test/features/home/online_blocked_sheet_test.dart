@@ -399,6 +399,85 @@ void main() {
         expect(find.text('go online'), findsOneWidget);
       },
     );
+
+    Future<void> saveColour(
+      WidgetTester t, {
+      required Future<void> Function() goOnline,
+      required Future<void> Function() onOnline,
+    }) async {
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, _) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => fixVehicleThenGoOnline(
+                    context,
+                    {'vehicle_color'},
+                    goOnline: goOnline,
+                    onOnline: onOnline,
+                  ),
+                  child: const Text('go online'),
+                ),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/document-registration/vehicle-info',
+            builder: (_, state) {
+              final extra = state.extra as Map;
+              return VehicleInfoFormScreen(
+                fix: extra['fix'] == true,
+                missing: extra['missing'] as Set<String>,
+              );
+            },
+          ),
+        ],
+      );
+      await t.pumpWidget(
+        ProviderScope(
+          overrides: [
+            registrationControllerProvider.overrideWith(
+              () => _FakeRegistration(),
+            ),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await t.tap(find.text('go online'));
+      await t.pumpAndSettle();
+      final red = find.byKey(const Key('vehicle-color-แดง'));
+      await t.ensureVisible(red);
+      await t.tap(red);
+      await t.pumpAndSettle();
+      await t.tap(find.text('บันทึก'));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('online at the second try: what follows going online runs', (
+      t,
+    ) async {
+      var after = 0;
+      await saveColour(t, goOnline: () async {}, onOnline: () async => after++);
+      expect(after, 1);
+    });
+
+    testWidgets('still refused: nothing that follows going online runs', (
+      t,
+    ) async {
+      var after = 0;
+      await saveColour(
+        t,
+        goOnline: () async => throw Exception('offline'),
+        onOnline: () async => after++,
+      );
+      expect(after, 0);
+      expect(
+        find.text('ไม่สามารถเปิดรับงานได้ กรุณาลองใหม่อีกครั้ง'),
+        findsOneWidget,
+      );
+    });
   });
 
   test('toDetailsFix: vehicle fields only, never a blank', () {
