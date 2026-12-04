@@ -447,14 +447,27 @@ class AppRouter {
             child: DocumentUploadScreen(
               type: extra['type'] as DocumentType? ?? DocumentType.profilePhoto,
               title: extra['title'] as String? ?? 'Upload',
+              apiType: extra['apiType'] as String?,
             ),
           );
         },
       ),
       GoRoute(
         path: AppRoutes.documentRegistrationVehicleNamedPage,
-        pageBuilder: (context, state) =>
-            const NoTransitionPage(child: VehicleInfoFormScreen()),
+        pageBuilder: (context, state) {
+          // {'fix': true, 'missing': {...}} from a refused go-online or the
+          // home "อัปเดตข้อมูลก่อนรับงาน": only the vehicle fields.
+          final extra = state.extra as Map<String, dynamic>? ?? {};
+          return NoTransitionPage(
+            child: VehicleInfoFormScreen(
+              fix: extra['fix'] == true,
+              missing: {
+                for (final f in extra['missing'] as Iterable? ?? const [])
+                  '$f',
+              },
+            ),
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.documentRegistrationBankNamedPage,

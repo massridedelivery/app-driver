@@ -21,10 +21,16 @@ class DocumentUploadScreen extends ConsumerStatefulWidget {
   final DocumentType type;
   final String title;
 
+  /// A document type this app has no step for (the office required it
+  /// later): sent as this `type` through the generic photo upload, with no
+  /// document number, expiry or step number. [type] is then a placeholder.
+  final String? apiType;
+
   const DocumentUploadScreen({
     super.key,
     required this.type,
     required this.title,
+    this.apiType,
   });
 
   @override
@@ -40,19 +46,24 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
 
   /// Optional; sent with a new photo of a document that expires.
   DateTime? _expiryDate;
-  bool get _hasExpiry => expiringDocumentTypes.contains(widget.type);
+  bool get _generic => widget.apiType != null;
+  bool get _hasExpiry =>
+      !_generic && expiringDocumentTypes.contains(widget.type);
 
   String? _remoteImageUrl;
   bool _isLoadingRemoteImage = false;
 
   bool get _needsDocNumber =>
-      widget.type == DocumentType.idCard ||
+      !_generic &&
+      (widget.type == DocumentType.idCard ||
       widget.type == DocumentType.drivingLicense ||
-      widget.type == DocumentType.publicDrivingLicense;
+      widget.type == DocumentType.publicDrivingLicense);
 
   @override
   void initState() {
     super.initState();
+    // The placeholder type's photo isn't this document's.
+    if (_generic) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final state = ref.read(registrationControllerProvider);
       final remoteDoc = state.remoteDocuments[widget.type];
@@ -155,6 +166,7 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
           widget.type,
           docNumber: _needsDocNumber ? _docNumberController.text.trim() : null,
           expiryDate: _hasExpiry ? _expiryDate : null,
+          docTypeOverride: widget.apiType,
         );
 
     if (!mounted) return;
@@ -225,15 +237,17 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
     }
 
     return RegistrationScaffold(
-      icon: _headerIcon,
+      icon: _generic ? Icons.description_rounded : _headerIcon,
       title: widget.title,
       subtitle:
           'กรุณาอัปโหลดรูปภาพที่ชัดเจนที่สุดเพื่อไม่ให้การลงทะเบียนล่าช้า',
-      step: registrationStepNumber(
-        state.selectedTier,
-        RegistrationItem.fromDocument(widget.type),
-      ),
-      total: state.selectedTier == null
+      step: _generic
+          ? null
+          : registrationStepNumber(
+              state.selectedTier,
+              RegistrationItem.fromDocument(widget.type),
+            ),
+      total: _generic || state.selectedTier == null
           ? null
           : registrationTotalSteps(state.selectedTier!),
       bottom: RegistrationPrimaryButton(

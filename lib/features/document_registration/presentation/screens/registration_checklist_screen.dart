@@ -9,6 +9,7 @@ import '../../../../core/constants/app_typography.dart';
 import 'package:massdrive/core/utils/thai_date.dart';
 import 'package:massdrive/features/profile/domain/profile_updates.dart';
 import '../../domain/document_reupload.dart';
+import '../../domain/online_gate.dart';
 import '../../domain/models/registration_status.dart';
 import '../controllers/registration_controller.dart';
 import '../states/registration_state.dart';
@@ -25,11 +26,12 @@ class RegistrationChecklistScreen extends ConsumerStatefulWidget {
 
 /// One checklist row: number, title, backend status and where it leads.
 typedef _StepSpec = ({
-  RegistrationItem item,
+  RegistrationItem? item,
   String title,
   String? status,
   String? rejectionReason,
   VoidCallback onTap,
+  bool optional,
 });
 
 class _RegistrationChecklistScreenState
@@ -110,6 +112,13 @@ class _RegistrationChecklistScreenState
           '/document-registration/upload-document',
           extra: {'type': type, 'title': routeTitle},
         ),
+        // The server doesn't ask it of this driver (an office switch): shown,
+        // sent if they have it, never blocking the submit. The vehicle photo
+        // stays a step like for passenger drivers.
+        optional:
+            (type == DocumentType.insurance ||
+                type == DocumentType.publicDrivingLicense) &&
+            !state.isRequired(type),
       );
     }
 
@@ -120,6 +129,7 @@ class _RegistrationChecklistScreenState
         status: state.isProfileComplete ? 'approved' : null,
         rejectionReason: null,
         onTap: () => context.push('/document-registration/basic-profile'),
+        optional: false,
       ),
       RegistrationItem.profilePhoto: doc(
         RegistrationItem.profilePhoto,
@@ -158,6 +168,7 @@ class _RegistrationChecklistScreenState
             .remoteDocuments[DocumentType.vehicleRegistration]
             ?.rejectionReason,
         onTap: () => context.push('/document-registration/vehicle-info'),
+        optional: false,
       ),
       RegistrationItem.vehiclePhoto: doc(
         RegistrationItem.vehiclePhoto,
@@ -178,10 +189,26 @@ class _RegistrationChecklistScreenState
         rejectionReason:
             state.remoteDocuments[DocumentType.bankPassbook]?.rejectionReason,
         onTap: () => context.push('/document-registration/bank-account'),
+        optional: false,
       ),
     };
     return [
       for (final i in registrationItemsFor(state.selectedTier!)) steps[i]!,
+      // A document the office requires that this app has no step for: by
+      // the server's label, through the generic upload.
+      for (final d in state.server?.extraRequired ?? const <ServerDoc>[])
+        (
+          item: null,
+          title: d.label,
+          status: d.status,
+          rejectionReason: d.reason,
+          onTap: () => openGenericDocumentUpload(
+            context,
+            apiType: d.apiType,
+            label: d.label,
+          ),
+          optional: false,
+        ),
     ];
   }
 
@@ -278,7 +305,9 @@ class _RegistrationChecklistScreenState
     int? underline;
     bool isInteractive = true;
 
-    if (status == 'approved') {
+    if (status == null && spec.optional) {
+      lines = const ['ไม่บังคับ · ส่งได้ถ้ามี'];
+    } else if (status == 'approved') {
       rowStatus = RegistrationRowStatus.done;
       lines = const ['ผ่านการอนุมัติแล้ว'];
       isInteractive = false;

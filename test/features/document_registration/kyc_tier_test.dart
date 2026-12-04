@@ -74,6 +74,7 @@ void main() {
       isDrivingLicenseComplete: true,
       isBankAccountComplete: true,
       isVehicleInfoComplete: true,
+      isVehiclePhotoComplete: true,
     );
 
     await n.submitApplication(true);

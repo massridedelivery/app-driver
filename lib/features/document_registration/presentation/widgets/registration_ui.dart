@@ -41,10 +41,11 @@ enum RegistrationItem {
   };
 }
 
-/// Checklist items shown for [tier] (consent excluded), in order. Everyone
-/// gives the vehicle (plate, province, colour and the registration book): the
-/// restaurant and the customer see which bike or car is coming. Ride / both
-/// add the public transport licence, the vehicle photo and insurance.
+/// Checklist items shown for [tier] (consent excluded), in order. Every kind
+/// of work gives what a passenger driver gives — the vehicle (plate,
+/// province, colour and the book), its photo and the insurance — except the
+/// public transport licence, which only ride / both give. Whether insurance
+/// blocks the submit is the server's call (`required`).
 List<RegistrationItem> registrationItemsFor(KycTier tier) => [
   RegistrationItem.profile,
   RegistrationItem.profilePhoto,
@@ -52,14 +53,12 @@ List<RegistrationItem> registrationItemsFor(KycTier tier) => [
   RegistrationItem.drivingLicense,
   if (tier != KycTier.food) RegistrationItem.publicDrivingLicense,
   RegistrationItem.vehicle,
-  if (tier != KycTier.food) ...[
-    RegistrationItem.vehiclePhoto,
-    RegistrationItem.insurance,
-  ],
+  RegistrationItem.vehiclePhoto,
+  RegistrationItem.insurance,
   RegistrationItem.bank,
 ];
 
-/// Number of checklist items for [tier] (food 6, ride / both 9).
+/// Number of checklist items for [tier] (food 8, ride / both 9).
 int registrationTotalSteps(KycTier tier) => registrationItemsFor(tier).length;
 
 /// 1-based position of [item] in the checklist for [tier], or null when the

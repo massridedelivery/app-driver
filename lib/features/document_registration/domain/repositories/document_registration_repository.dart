@@ -25,6 +25,10 @@ abstract class DocumentRegistrationRepository {
     DateTime? expiryDate,
   });
   Future<void> submitVehicleDetails(VehicleInfo info);
+
+  /// PUT /api/driver/profile with [fields] only (`vehicle_*`), for a driver
+  /// already signed up — verified or not — who must fix the vehicle.
+  Future<void> updateVehicleFields(Map<String, dynamic> fields);
   Future<void> submitBankDetails(BankAccountInfo info);
   Future<void> submitBankPayoutDetails(BankAccountInfo info, File file);
   Future<BankAccountInfo?> fetchPayoutMethod();
@@ -32,12 +36,8 @@ abstract class DocumentRegistrationRepository {
   Future<RegistrationStatusInfo> fetchRegistrationStatus();
   Future<List<DriverDocumentModel>> fetchDocuments();
 
-  /// Required documents the driver has never sent, as the server counts
-  /// them (registration/status `missing_documents`); unknown types skipped.
-  Future<Set<DocumentType>> fetchMissingDocuments();
-
-  /// The required documents that keep the driver offline, as the server's
-  /// rule counts them today (registration/status `documents`).
-  Future<List<GateDoc>> fetchOnlineBlockers();
+  /// GET /api/driver/registration/status: what the server's rule asks of
+  /// this driver today (documents, missing documents and profile fields).
+  Future<ServerChecklist> fetchServerChecklist();
   Future<String> getTemporaryViewUrl(String fileKey);
 }

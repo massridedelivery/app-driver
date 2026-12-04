@@ -6,16 +6,34 @@ import 'package:massdrive/core/constants/app_routes.dart';
 import 'package:massdrive/core/constants/app_typography.dart';
 import 'package:massdrive/core/theme/app_palette.dart';
 import 'package:massdrive/features/document_registration/domain/document_reupload.dart';
+import 'package:massdrive/features/document_registration/domain/online_gate.dart';
 import 'package:massdrive/features/document_registration/presentation/controllers/rejected_documents_provider.dart';
+import 'package:massdrive/features/home/presentation/widgets/online_blocked_sheet.dart';
 
-/// What home says about the driver's documents. None of these stops the
-/// driver going online.
-enum DocumentAlert { none, rejected, expiring, waiting }
+/// What home says about the driver's documents. [update]: going online will
+/// be refused until something is sent or filled in (the server's rule);
+/// the others don't stop the driver going online.
+enum DocumentAlert { none, update, rejected, expiring, waiting }
 
-/// Rejected wins (red, something to do), then expiring (amber, a new copy is
+/// Update wins (a verified driver the server will refuse: a document never
+/// sent or sent back, or the vehicle's plate, province or colour empty),
+/// then rejected (red, something to do), then expiring (amber, a new copy is
 /// welcome), then waiting (neutral, nothing to do). [count] is how many
-/// documents are in the winning state.
-({DocumentAlert alert, int count}) documentAlertOf(List<ReuploadItem> open) {
+/// items are in the winning state.
+({DocumentAlert alert, int count}) documentAlertOf(
+  List<ReuploadItem> open, {
+  ServerChecklist? server,
+}) {
+  // Name and birth date aren't asked at go-online, so they don't count; an
+  // unverified driver is still in the sign-up checklist.
+  if (server != null && server.isVerified && server.needsUpdate) {
+    return (
+      alert: DocumentAlert.update,
+      count:
+          server.missingDocuments.length +
+          (server.missingVehicleFields.isEmpty ? 0 : 1),
+    );
+  }
   int count(ReuploadState s) => open.where((d) => d.state == s).length;
   final rejected = count(ReuploadState.rejected);
   if (rejected > 0) return (alert: DocumentAlert.rejected, count: rejected);
@@ -28,9 +46,13 @@ enum DocumentAlert { none, rejected, expiring, waiting }
 
 /// Home's document alert, from GET /api/driver/documents (one row per type).
 ({DocumentAlert alert, int count}) watchDocumentAlert(WidgetRef ref) =>
-    documentAlertOf(ref.watch(reuploadDocumentsProvider).value ?? const []);
+    documentAlertOf(
+      ref.watch(reuploadDocumentsProvider).value ?? const [],
+      server: ref.watch(serverChecklistProvider).value,
+    );
 
 Color _alertColor(BuildContext context, DocumentAlert alert) => switch (alert) {
+  DocumentAlert.update ||
   DocumentAlert.rejected => AppColors.semanticErrorBgHigh,
   DocumentAlert.expiring => AppColors.foundationOrange500,
   _ => context.palette.textSecondary,
@@ -48,6 +70,10 @@ class DocumentAlertLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = _alertColor(context, alert);
     final (icon, text) = switch (alert) {
+      DocumentAlert.update => (
+        Icons.assignment_late_rounded,
+        'อัปเดตข้อมูลก่อนรับงาน',
+      ),
       DocumentAlert.rejected => (
         Icons.error_outline_rounded,
         'มีเอกสารต้องอัปโหลดใหม่',
@@ -57,8 +83,10 @@ class DocumentAlertLine extends StatelessWidget {
     };
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () =>
-          context.push(AppRoutes.documentRegistrationChecklistNamedPage),
+      onTap: () => alert == DocumentAlert.update
+          // What's missing, each with its action (send, fill in the vehicle).
+          ? showOnlineBlockedSheet(context, update: true)
+          : context.push(AppRoutes.documentRegistrationChecklistNamedPage),
       child: Row(
         children: [
           Icon(icon, size: 14, color: color),
@@ -107,6 +135,7 @@ class DocumentMenuBadge extends StatelessWidget {
             border: Border.all(color: context.palette.bg, width: 1.5),
           ),
         );
+      case DocumentAlert.update:
       case DocumentAlert.rejected:
       case DocumentAlert.expiring:
         return Container(
