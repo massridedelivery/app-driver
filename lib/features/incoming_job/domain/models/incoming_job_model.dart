@@ -25,6 +25,10 @@ sealed class IncomingJobModel with _$IncomingJobModel {
     @Default(0.0)
     double dropoffDistanceKm,
     @JsonKey(name: 'distance_km') double? distanceKm,
+    // A ride starting inside a venue (mall, airport): its pickup point's
+    // name, e.g. "ประตู 3" (BE v1.6.28); pickup_lat/lng are the point's own.
+    // Absent outside a venue.
+    @JsonKey(name: 'pickup_point_name') String? pickupPointName,
     @JsonKey(name: 'pickup_lat') required double pickupLat,
     @JsonKey(name: 'pickup_lng') required double pickupLng,
     @JsonKey(name: 'dropoff_lat') required double dropoffLat,
@@ -97,6 +101,12 @@ sealed class IncomingJobModel with _$IncomingJobModel {
     @Default([])
     List<Map<String, dynamic>> orderItems,
   }) = _IncomingJobModel;
+
+  /// The venue pickup point's name ("ประตู 3"), or null outside a venue.
+  String? get pickupPointLabel {
+    final name = pickupPointName?.trim();
+    return name == null || name.isEmpty ? null : name;
+  }
 
   /// Whether this job is a food delivery order
   /// "ค่ายกเลิกครั้งก่อนของลูกค้า ฿X (เก็บแทนบริษัท)", or null without one.

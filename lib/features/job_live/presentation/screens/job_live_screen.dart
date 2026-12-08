@@ -544,8 +544,12 @@ class _JobLiveViewState extends ConsumerState<_JobLiveView> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      (toDropoff ? job?.dropoffAddress : job?.pickupAddress) ??
-                          '',
+                      toDropoff
+                          ? job?.dropoffAddress ?? ''
+                          : [
+                              ?job?.pickupPointLabel,
+                              job?.pickupAddress ?? '',
+                            ].where((t) => t.isNotEmpty).join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.caption3.copyWith(
@@ -777,6 +781,7 @@ class _JobLiveViewState extends ConsumerState<_JobLiveView> {
       label: label,
       amount: headline.amount,
       address: (toDropoff ? job?.dropoffAddress : job?.pickupAddress) ?? '',
+      pointName: toDropoff ? null : job?.pickupPointLabel,
       toDropoff: toDropoff,
       facts: facts,
     );

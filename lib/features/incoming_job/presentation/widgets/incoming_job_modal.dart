@@ -171,6 +171,7 @@ class _IncomingJobModalState extends ConsumerState<IncomingJobModal> {
               stops: [
                 RideStop(
                   address: job.pickupAddress,
+                  pointName: job.pickupPointLabel,
                   sub: '${job.pickupDistanceKm.toStringAsFixed(1)} กม. จากคุณ',
                   isPickup: true,
                   state: RideStopState.current,

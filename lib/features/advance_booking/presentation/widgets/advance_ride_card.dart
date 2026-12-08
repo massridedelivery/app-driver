@@ -147,6 +147,7 @@ class AdvanceRideCard extends StatelessWidget {
                       address: ride.pickupAddress.isEmpty
                           ? '-'
                           : ride.pickupAddress,
+                      pointName: ride.pickupPointName,
                       sub: ride.distanceFromYouKm == null
                           ? ''
                           : '${_km(ride.distanceFromYouKm!)} จากคุณ',
