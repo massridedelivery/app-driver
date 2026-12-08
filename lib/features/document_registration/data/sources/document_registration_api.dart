@@ -8,6 +8,7 @@ import 'package:massdrive/core/data/sources/api_error.dart';
 import 'package:massdrive/features/document_registration/domain/document_expiry.dart';
 import 'package:massdrive/features/document_registration/domain/document_photo.dart';
 import 'package:massdrive/features/document_registration/domain/models/registration_status.dart';
+import 'package:massdrive/features/document_registration/domain/work_upgrade.dart';
 import 'package:massdrive/features/document_registration/domain/models/bank_account_info.dart';
 
 @lazySingleton
@@ -320,13 +321,25 @@ class DocumentRegistrationApi {
 
   /// POST /api/driver/work-upgrade: asks the office to add [targetTier].
   /// Returns the request as it now stands.
+  /// A refusal with a known `code` (400 wrong_target, 403 not_verified,
+  /// 409 already_pending, 422 incomplete) throws
+  /// [WorkUpgradeRefusedException].
   Future<Map<String, dynamic>?> requestWorkUpgrade(String targetTier) async {
-    final response = await dio.post(
-      Endpoints.workUpgrade,
-      data: {'target_tier': targetTier},
-    );
-    final data = response.data;
-    return data is Map<String, dynamic> ? data : null;
+    try {
+      final response = await dio.post(
+        Endpoints.workUpgrade,
+        data: {'target_tier': targetTier},
+      );
+      final data = response.data;
+      return data is Map<String, dynamic> ? data : null;
+    } on DioException catch (e) {
+      final data = e.response?.data;
+      final refusal = data is Map
+          ? WorkUpgradeRefusal.fromCode(data['code'])
+          : null;
+      if (refusal != null) throw WorkUpgradeRefusedException(refusal);
+      rethrow;
+    }
   }
 
   /// Final registration submit (SCRUM-75). The driver token identifies the

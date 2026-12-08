@@ -6,6 +6,7 @@ import 'package:massdrive/core/constants/media_category.dart';
 import 'package:massdrive/core/utils/friendly_error.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../dependency_injection.dart';
+import '../../../profile/domain/profile_updates.dart';
 import '../../../profile/presentation/controllers/profile_controller.dart';
 import '../../domain/models/bank_account_info.dart';
 import '../../domain/models/driver_profile_info.dart';
@@ -34,6 +35,16 @@ class RegistrationController extends _$RegistrationController {
   @override
   RegistrationState build() {
     _repository = getIt<DocumentRegistrationRepository>();
+    // A `work_upgrade` approval (or a document review) changed kyc_tier and
+    // what registration/status asks: re-read it if it has been read.
+    void reread() {
+      if (ref.mounted && state.server != null) {
+        unawaited(refreshServerChecklist());
+      }
+    }
+
+    ProfileUpdates.instance.addListener(reread);
+    ref.onDispose(() => ProfileUpdates.instance.removeListener(reread));
     return const RegistrationState();
   }
 
