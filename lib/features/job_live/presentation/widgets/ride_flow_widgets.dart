@@ -157,9 +157,13 @@ class RideStop {
     required this.sub,
     required this.isPickup,
     this.state = RideStopState.upcoming,
+    this.pointName,
   });
 
   final String address;
+
+  /// A venue pickup point's name ("ประตู 3"), shown above [address].
+  final String? pointName;
   final String sub;
   final bool isPickup;
   final RideStopState state;
@@ -274,6 +278,14 @@ class RideStopsTimeline extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 2),
+          if (s.pointName case final name? when name.isNotEmpty)
+            Text(
+              name,
+              key: const ValueKey('pickup-point-name'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.label2.copyWith(color: p.textPrimary),
+            ),
           Text(
             s.address,
             maxLines: 2,
@@ -472,11 +484,15 @@ class RideNextStopCard extends StatelessWidget {
     required this.address,
     required this.toDropoff,
     this.facts = '',
+    this.pointName,
   });
 
   final String label;
   final double amount;
   final String address;
+
+  /// A venue pickup point's name ("ประตู 3"), shown above [address].
+  final String? pointName;
   final bool toDropoff;
 
   /// "600 ม. · 2 นาที" / "พัสดุ S · 1 กก."; empty hides the line.
@@ -528,6 +544,16 @@ class RideNextStopCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (pointName case final name? when name.isNotEmpty)
+                      Text(
+                        name,
+                        key: const ValueKey('pickup-point-name'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.label1.copyWith(
+                          color: p.textPrimary,
+                        ),
+                      ),
                     Text(
                       address,
                       maxLines: 2,

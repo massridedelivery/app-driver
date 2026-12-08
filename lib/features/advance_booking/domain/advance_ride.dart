@@ -16,6 +16,7 @@ class AdvanceRide {
     this.pickupLat = 0,
     this.pickupLng = 0,
     this.pickupAddress = '',
+    this.pickupPointName,
     this.dropoffLat = 0,
     this.dropoffLng = 0,
     this.dropoffAddress = '',
@@ -45,6 +46,10 @@ class AdvanceRide {
   final double pickupLat;
   final double pickupLng;
   final String pickupAddress;
+
+  /// A venue pickup point's name ("ประตู 3", BE v1.6.28); null outside a
+  /// venue.
+  final String? pickupPointName;
   final double dropoffLat;
   final double dropoffLng;
   final String dropoffAddress;
@@ -102,6 +107,7 @@ class AdvanceRide {
       pickupLat: _num(j['pickup_lat']),
       pickupLng: _num(j['pickup_lng']),
       pickupAddress: _str(j['pickup_address']) ?? '',
+      pickupPointName: _str(j['pickup_point_name']),
       dropoffLat: _num(j['dropoff_lat']),
       dropoffLng: _num(j['dropoff_lng']),
       dropoffAddress: _str(j['dropoff_address']) ?? '',
