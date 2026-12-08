@@ -18,8 +18,10 @@ Map<String, dynamic> _json({
   List<String> missingDocuments = const ['public_transport_license'],
   List<String> missingProfile = const [],
   String? reason,
+  String? requestedAt,
 }) => {
   'current_tier': 'FOOD',
+  'requested_at': ?requestedAt,
   'target_tier': 'BOTH',
   'status': status,
   'can_request': canRequest,
@@ -62,6 +64,7 @@ WorkUpgrade _upgrade({
   List<String> missingDocuments = const ['public_transport_license'],
   List<String> missingProfile = const [],
   String? reason,
+  String? requestedAt,
 }) => WorkUpgrade.fromJson(
   _json(
     status: status,
@@ -70,6 +73,7 @@ WorkUpgrade _upgrade({
     missingDocuments: missingDocuments,
     missingProfile: missingProfile,
     reason: reason,
+    requestedAt: requestedAt,
   ),
 )!;
 
@@ -78,8 +82,10 @@ Future<List<KycTier>> _pump(
   WorkUpgrade? upgrade, {
   WorkUpgrade? afterRequest,
   Object? requestError,
+  WorkUpgrade? Function()? reread,
 }) async {
   final requested = <KycTier>[];
+  var reads = 0;
   final router = GoRouter(
     initialLocation: '/work-upgrade',
     routes: [
@@ -104,7 +110,9 @@ Future<List<KycTier>> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        workUpgradeProvider.overrideWith((ref) async => upgrade),
+        workUpgradeProvider.overrideWith(
+          (ref) async => reads++ == 0 || reread == null ? upgrade : reread(),
+        ),
         requestWorkUpgradeProvider.overrideWithValue((target) async {
           requested.add(target);
           if (requestError != null) throw requestError;
@@ -157,6 +165,38 @@ void main() {
         isNull,
       );
       expect(WorkUpgrade.fromJson(const {}), isNull);
+    });
+  });
+
+  group('POST refusals by code', () {
+    test('known codes map; others are not refusals', () {
+      expect(
+        WorkUpgradeRefusal.fromCode('wrong_target'),
+        WorkUpgradeRefusal.wrongTarget,
+      );
+      expect(
+        WorkUpgradeRefusal.fromCode('not_verified'),
+        WorkUpgradeRefusal.notVerified,
+      );
+      expect(
+        WorkUpgradeRefusal.fromCode('already_pending'),
+        WorkUpgradeRefusal.alreadyPending,
+      );
+      expect(
+        WorkUpgradeRefusal.fromCode('incomplete'),
+        WorkUpgradeRefusal.incomplete,
+      );
+      expect(WorkUpgradeRefusal.fromCode('boom'), isNull);
+      expect(WorkUpgradeRefusal.fromCode(null), isNull);
+    });
+
+    test('requested_at is read', () {
+      final u = _upgrade(
+        status: 'pending',
+        requestedAt: '2026-12-08T10:00:00Z',
+      );
+      expect(u.requestedAt, DateTime.utc(2026, 12, 8, 10).toLocal());
+      expect(_upgrade().requestedAt, isNull);
     });
   });
 
@@ -236,6 +276,72 @@ void main() {
       await tester.pumpAndSettle();
       expect(requested, [KycTier.both]);
       expect(find.byType(SnackBar), findsOneWidget);
+    });
+
+    testWidgets('409 already_pending: shows the pending state', (tester) async {
+      await _pump(
+        tester,
+        _upgrade(canRequest: true, missingDocuments: []),
+        requestError: const WorkUpgradeRefusedException(
+          WorkUpgradeRefusal.alreadyPending,
+        ),
+        reread: () => _upgrade(status: 'pending', missingDocuments: []),
+      );
+      await tester.tap(find.byKey(const ValueKey('work-upgrade-request')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('work-upgrade-refused-alreadyPending')),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('ส่งคำขอแล้ว รอเจ้าหน้าที่ตรวจ ระหว่างนี้'),
+        findsOneWidget,
+      );
+      final button = tester.widget<ElevatedButton>(
+        find.descendant(
+          of: find.byKey(const ValueKey('work-upgrade-request')),
+          matching: find.byType(ElevatedButton),
+        ),
+      );
+      expect(button.onPressed, isNull);
+    });
+
+    testWidgets('422 incomplete: says so and lists what is missing again', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _upgrade(canRequest: true, missingDocuments: []),
+        requestError: const WorkUpgradeRefusedException(
+          WorkUpgradeRefusal.incomplete,
+        ),
+        // The licence expired meanwhile: the server asks for it again.
+        reread: _upgrade,
+      );
+      await tester.tap(find.byKey(const ValueKey('work-upgrade-request')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('ยังส่งข้อมูลไม่ครบ ส่งรายการที่เหลือแล้วกดส่งคำขออีกครั้ง'),
+        findsOneWidget,
+      );
+      expect(find.text('ยังไม่ได้ส่ง'), findsOneWidget);
+      // The missing row leads to its upload.
+      await tester.tap(
+        find.byKey(const ValueKey('work-upgrade-doc-public_transport_license')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('upload publicDrivingLicense'), findsOneWidget);
+    });
+
+    testWidgets('pending shows when it was sent', (tester) async {
+      await _pump(
+        tester,
+        _upgrade(status: 'pending', requestedAt: '2026-12-08T10:05:00'),
+      );
+      expect(
+        find.text('ส่งคำขอเมื่อ 8 ธ.ค. 2569 เวลา 10:05 น.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('pending: nothing to send, button off', (tester) async {

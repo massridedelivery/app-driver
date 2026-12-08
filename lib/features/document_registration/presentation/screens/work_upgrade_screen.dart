@@ -5,6 +5,7 @@ import 'package:massdrive/common/widgets/indicator/mass_loading_m.dart';
 import 'package:massdrive/core/constants/app_typography.dart';
 import 'package:massdrive/core/theme/brand_colors.dart';
 import 'package:massdrive/core/utils/friendly_error.dart';
+import 'package:massdrive/core/utils/thai_date.dart';
 
 import '../../domain/online_gate.dart';
 import '../../domain/work_upgrade.dart';
@@ -75,6 +76,19 @@ class _WorkUpgradeScreenState extends ConsumerState<WorkUpgradeScreen> {
             style: AppTypography.label2.copyWith(color: brand.bg),
           ),
           backgroundColor: brand.text1,
+        ),
+      );
+    } on WorkUpgradeRefusedException catch (e) {
+      if (!mounted) return;
+      // Already waiting (409), something still missing (422), the target
+      // changed (400) or not verified (403): the next read shows which, so
+      // the screen follows the server rather than this answer.
+      setState(() => _sent = null);
+      ref.invalidate(workUpgradeProvider);
+      messenger.showSnackBar(
+        SnackBar(
+          key: ValueKey('work-upgrade-refused-${e.refusal.name}'),
+          content: Text(e.refusal.message),
         ),
       );
     } catch (e) {
@@ -168,6 +182,15 @@ class _WorkUpgradeScreenState extends ConsumerState<WorkUpgradeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (pending && upgrade.requestedAt != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                'ส่งคำขอเมื่อ ${_when(upgrade.requestedAt!)}',
+                key: const ValueKey('work-upgrade-requested-at'),
+                style: AppTypography.body2.copyWith(color: context.brand.text2),
+              ),
+            ),
           if (upgrade.status == WorkUpgradeStatus.rejected)
             _Notice(
               key: const ValueKey('work-upgrade-rejected'),
@@ -215,6 +238,11 @@ class _WorkUpgradeScreenState extends ConsumerState<WorkUpgradeScreen> {
       ),
     );
   }
+
+  /// "8 ธ.ค. 2569 เวลา 17:05 น.".
+  static String _when(DateTime d) =>
+      '${formatThaiDate(d)} เวลา ${d.hour.toString().padLeft(2, '0')}:'
+      '${d.minute.toString().padLeft(2, '0')} น.';
 
   Widget _docRow(ServerDoc doc, int number, {required bool locked}) {
     final sent = doc.uploaded && doc.status != null;
