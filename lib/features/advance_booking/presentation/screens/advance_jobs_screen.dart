@@ -17,6 +17,7 @@ import 'package:massdrive/features/advance_booking/domain/advance_time.dart';
 import 'package:massdrive/features/advance_booking/presentation/advance_booking_providers.dart';
 import 'package:massdrive/features/advance_booking/presentation/advance_start.dart';
 import 'package:massdrive/features/advance_booking/presentation/screens/advance_ride_detail_screen.dart';
+import 'package:massdrive/features/advance_booking/presentation/widgets/advance_contact_bar.dart';
 import 'package:massdrive/features/advance_booking/presentation/widgets/advance_ride_card.dart';
 import 'package:massdrive/features/advance_booking/presentation/widgets/advance_tone.dart';
 import 'package:massdrive/features/income/presentation/controllers/wallet_controller.dart';
@@ -721,6 +722,10 @@ class _MineTabState extends ConsumerState<_MineTab> {
               ),
             ],
           ),
+          if (ride.contactOpensAt != null) ...[
+            const SizedBox(height: 8),
+            AdvanceContactBar(ride: ride, now: now),
+          ],
         ],
       ),
     );

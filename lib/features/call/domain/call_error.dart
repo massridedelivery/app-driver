@@ -1,11 +1,22 @@
+import 'package:massdrive/features/advance_booking/domain/advance_contact.dart';
+
 /// A refused or failed calls request: the HTTP status (null when the request
 /// never got an answer) and the backend's `code`
 /// (`{"error": "...", "code": "CALL_BUSY"}`).
 class CallError implements Exception {
-  const CallError({this.status, this.code});
+  const CallError({this.status, this.code, this.opensAt});
 
   final int? status;
   final String? code;
+
+  /// CONTACT_NOT_OPEN (a ride booked ahead, BE v1.6.29): the response's
+  /// `contact_opens_at`, from when the call can be made.
+  final DateTime? opensAt;
+
+  /// Refused as not (or not yet) this driver's ride: "งานของฉัน" should be
+  /// read again — the ride may have moved to another driver.
+  bool get leftTheRide =>
+      status == 404 || status == 403 || code == 'CONTACT_NOT_OPEN';
 
   @override
   String toString() => 'CallError(status: $status, code: $code)';
@@ -26,8 +37,15 @@ class CallErrorOutcome {
   final bool refreshSettings;
 }
 
-CallErrorOutcome callErrorOutcome(CallError e) {
+CallErrorOutcome callErrorOutcome(CallError e, {DateTime? now}) {
   switch (e.code) {
+    case 'CONTACT_NOT_OPEN':
+      final at = e.opensAt;
+      return CallErrorOutcome(
+        at == null
+            ? 'ยังโทรหาลูกค้าในงานนี้ไม่ได้'
+            : advanceContactOpensText(at, now ?? DateTime.now()),
+      );
     case 'CALL_BUSY':
       return const CallErrorOutcome('ลูกค้าไม่ว่าง ลองใหม่อีกครั้ง');
     case 'CALL_NOT_ALLOWED':

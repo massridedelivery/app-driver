@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:massdrive/features/advance_booking/domain/advance_pushes.dart';
 import 'package:massdrive/features/call/domain/call_callability.dart';
 import 'package:massdrive/features/call/domain/call_error.dart';
 import 'package:massdrive/features/call/domain/call_kind.dart';
@@ -72,6 +73,9 @@ class CallCustomerButton extends ConsumerWidget {
       final outcome = callErrorOutcome(e);
       if (outcome.hideButton) availability.hideFor(jobId);
       if (outcome.refreshSettings) unawaited(availability.refresh());
+      // A ride booked ahead may have moved to another driver or been given
+      // back: "งานของฉัน" reads again (its buttons go with the ride).
+      if (e.leftTheRide) AdvanceBookingUpdates.instance.notifyChanged();
       snack(outcome.message);
     }
   }
