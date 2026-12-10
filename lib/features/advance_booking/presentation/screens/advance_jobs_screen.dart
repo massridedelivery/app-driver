@@ -66,6 +66,20 @@ class _AdvanceJobsScreenState extends ConsumerState<AdvanceJobsScreen>
       if (mounted) setState(() => _now = DateTime.now());
     });
     AdvanceBookingUpdates.instance.addListener(_onPush);
+    // Home keeps the board, งานของฉัน and the eligibility alive for its
+    // badge, so they still hold what was read when home opened: read them
+    // again on the way in. Only what was already read, so a first open
+    // doesn't fetch twice. After the first frame: invalidating notifies
+    // home, which can't be marked dirty while this is being built.
+    final cached =
+        ref.exists(advanceBoardProvider(null)) ||
+        ref.exists(advanceMineProvider) ||
+        ref.exists(advanceEligibilityProvider);
+    if (cached) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) invalidateAdvanceLists(ref);
+      });
+    }
   }
 
   @override
