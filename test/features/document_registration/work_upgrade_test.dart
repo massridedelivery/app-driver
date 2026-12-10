@@ -264,6 +264,48 @@ void main() {
       expect(find.text('ส่งคำขอแล้ว รอเจ้าหน้าที่ตรวจ'), findsWidgets);
     });
 
+    testWidgets('after sending, a review push shows the new read', (
+      tester,
+    ) async {
+      Map<String, dynamic> ptl(String status) => {
+        'type': 'public_transport_license',
+        'required': true,
+        'uploaded': true,
+        'status': status,
+      };
+      var approved = false;
+      await _pump(
+        tester,
+        _upgrade(
+          canRequest: true,
+          missingDocuments: [],
+          documents: [ptl('pending')],
+        ),
+        afterRequest: _upgrade(
+          status: 'pending',
+          missingDocuments: [],
+          documents: [ptl('pending')],
+        ),
+        reread: () => _upgrade(
+          status: 'pending',
+          missingDocuments: [],
+          documents: [ptl(approved ? 'approved' : 'pending')],
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('work-upgrade-request')));
+      await tester.pumpAndSettle();
+      expect(find.text('ผ่านการอนุมัติแล้ว'), findsNothing);
+
+      // The office approves the licence: a `document_status` push makes
+      // workUpgradeProvider read again (it listens to ProfileUpdates).
+      approved = true;
+      ProviderScope.containerOf(
+        tester.element(find.byType(WorkUpgradeScreen)),
+      ).invalidate(workUpgradeProvider);
+      await tester.pumpAndSettle();
+      expect(find.text('ผ่านการอนุมัติแล้ว'), findsOneWidget);
+    });
+
     testWidgets('a refused request shows the error and reads again', (
       tester,
     ) async {

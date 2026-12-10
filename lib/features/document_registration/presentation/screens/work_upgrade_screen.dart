@@ -117,6 +117,13 @@ class _WorkUpgradeScreenState extends ConsumerState<WorkUpgradeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // The POST answer stands in only until the next read lands; a read after
+    // it (the one the request started, or a review push) is newer.
+    ref.listen(workUpgradeProvider, (_, next) {
+      if (_sent != null && !next.isLoading && next.hasValue) {
+        setState(() => _sent = null);
+      }
+    });
     final async = ref.watch(workUpgradeProvider);
     final upgrade = _sent ?? async.value;
 
