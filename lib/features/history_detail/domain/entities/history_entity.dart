@@ -1,3 +1,5 @@
+import 'package:massdrive/features/history/domain/models/trip_earnings_split.dart';
+
 class HistoryDetailEntity {
   final String id;
   final DateTime dateTime;
@@ -33,6 +35,24 @@ class HistoryDetailEntity {
   /// trip settles.
   final int? customerPaid;
 
+  /// A ride booked ahead's booking fee split (`advance_fee_share` /
+  /// `advance_fee_commission`); null without the fee or before settling.
+  final int? advanceFeeShare;
+  final int? advanceFeeCommission;
+
+  /// `is_scheduled`: booked ahead (งานจองล่วงหน้า), for [scheduledAt].
+  final bool isScheduled;
+  final DateTime? scheduledAt;
+
+  /// ค่าโดยสาร / ค่าจองล่วงหน้า / commission for a ride with a booking fee.
+  TripEarningsSplit? get advanceSplit => advanceEarningsSplit(
+    grossFare: grossFare,
+    commission: commission,
+    driverNet: settledNet,
+    advanceFeeShare: advanceFeeShare,
+    advanceFeeCommission: advanceFeeCommission,
+  );
+
   /// The fare part of [grossFare]: gross minus the toll, other cost and
   /// waiting fee. Null without a settled gross.
   int? get baseFare {
@@ -41,6 +61,7 @@ class HistoryDetailEntity {
     final base = (g - tollFee - otherFee - waitingFee).round();
     return base < 0 ? 0 : base;
   }
+
   final String serviceType; // 'ride' or 'food'
   final String? restaurantName;
   final List<Map<String, dynamic>>? orderItems;
@@ -71,6 +92,10 @@ class HistoryDetailEntity {
     this.otherFeeNote,
     this.waitingFee = 0,
     this.customerPaid,
+    this.advanceFeeShare,
+    this.advanceFeeCommission,
+    this.isScheduled = false,
+    this.scheduledAt,
     this.serviceType = 'ride',
     this.restaurantName,
     this.orderItems,

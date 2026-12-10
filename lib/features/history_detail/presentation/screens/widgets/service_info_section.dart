@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:massdrive/core/theme/app_palette.dart';
 import 'package:massdrive/core/constants/app_typography.dart';
@@ -32,24 +33,38 @@ class ServiceInfoSection extends StatelessWidget {
         children: [
           _buildHeader(context, theme),
           const SizedBox(height: 16),
-          _buildServiceRow(context,
+          _buildServiceRow(
+            context,
             label: "ประเภทบริการ",
             value: _getServiceType(),
           ),
           if (data.isFood && data.restaurantName != null) ...[
             const SizedBox(height: 12),
-            _buildServiceRow(context,
+            _buildServiceRow(
+              context,
               label: "ร้านอาหาร",
               value: data.restaurantName!,
             ),
           ],
+          if (data.isScheduled) ...[
+            const SizedBox(height: 12),
+            _buildServiceRow(
+              context,
+              label: "ประเภทงาน",
+              value: data.scheduledAt == null
+                  ? "งานจองล่วงหน้า"
+                  : "งานจองล่วงหน้า · นัดรับ ${DateFormat('d MMM HH:mm', 'th').format(data.scheduledAt!.toLocal())}",
+            ),
+          ],
           const SizedBox(height: 12),
-          _buildServiceRow(context,
+          _buildServiceRow(
+            context,
             label: data.isFood ? "รับอาหารจาก" : "จุดรับ",
             value: data.pickupAddress,
           ),
           const SizedBox(height: 12),
-          _buildServiceRow(context,
+          _buildServiceRow(
+            context,
             label: data.isFood ? "ส่งที่" : "จุดส่ง",
             value: data.dropoffAddress,
           ),
@@ -67,7 +82,8 @@ class ServiceInfoSection extends StatelessWidget {
     );
   }
 
-  Widget _buildServiceRow(BuildContext context, {
+  Widget _buildServiceRow(
+    BuildContext context, {
     required String label,
     required String value,
   }) {
@@ -99,4 +115,3 @@ class ServiceInfoSection extends StatelessWidget {
     return "มอเตอร์ไซค์";
   }
 }
-
