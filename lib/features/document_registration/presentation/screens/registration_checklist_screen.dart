@@ -295,8 +295,12 @@ class _RegistrationChecklistScreenState
               : "ทั้งสองประเภท"}',
       step: completed,
       total: steps.length,
-      onBack: () =>
-          ref.read(registrationControllerProvider.notifier).setTier(null),
+      // Before the application is sent, back is the way to another kind of
+      // work; after, it only leaves the screen.
+      onBack: state.isTierLocked
+          ? () => _leave(context)
+          : () =>
+                ref.read(registrationControllerProvider.notifier).setTier(null),
       bottom: loading
           ? null
           : RegistrationPrimaryButton(
@@ -699,25 +703,31 @@ class _ApprovedView extends StatelessWidget {
   }
 }
 
+void _leave(BuildContext context) {
+  if (context.canPop()) {
+    context.pop();
+  } else {
+    context.go('/home');
+  }
+}
+
 class _TierSelectionView extends ConsumerWidget {
   const _TierSelectionView();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Back from the checklist clears the pick: show the one saved on the
+    // server, so the driver sees what they chose before.
     final selected = ref.watch(
-      registrationControllerProvider.select((s) => s.selectedTier),
+      registrationControllerProvider.select(
+        (s) => s.selectedTier ?? s.server?.tier,
+      ),
     );
     return RegistrationScaffold(
       icon: Icons.route_rounded,
       title: 'เลือกประเภทการขับขี่',
       subtitle: 'ข้อมูลเอกสารที่ต้องใช้จะแตกต่างกันตามประเภทที่คุณเลือก',
-      onBack: () {
-        if (context.canPop()) {
-          context.pop();
-        } else {
-          context.go('/home');
-        }
-      },
+      onBack: () => _leave(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

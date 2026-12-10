@@ -55,6 +55,7 @@ class ServerChecklist {
     this.documents = const [],
     this.missingDocuments = const {},
     this.missingProfile = const {},
+    this.submittedAt,
   });
 
   factory ServerChecklist.fromJson(Map<String, dynamic> json) {
@@ -71,6 +72,7 @@ class ServerChecklist {
       ],
       missingDocuments: strings(json['missing_documents']),
       missingProfile: strings(json['missing_profile']),
+      submittedAt: DateTime.tryParse('${json['submitted_at'] ?? ''}'),
     );
   }
 
@@ -87,6 +89,9 @@ class ServerChecklist {
 
   /// Empty fields by JSON name (first_name, …, vehicle_plate, …).
   final Set<String> missingProfile;
+
+  /// When the application was handed in (`submitted_at`); null until then.
+  final DateTime? submittedAt;
 
   /// Whether the server asks [type] of this driver; null when it doesn't
   /// list the type at all.

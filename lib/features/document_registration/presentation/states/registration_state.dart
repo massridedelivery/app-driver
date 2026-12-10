@@ -107,6 +107,12 @@ class RegistrationState {
     };
   }
 
+  /// The application went to the office with this kind of work: the
+  /// documents it is reviewed by follow it, so the driver can't pick another
+  /// one here. Adding work later goes through เพิ่มประเภทงาน.
+  bool get isTierLocked =>
+      selectedTier != null && (isConsentGiven || server?.submittedAt != null);
+
   bool get isAllStepsExceptConsentCompleted {
     if (selectedTier == null) return false;
 

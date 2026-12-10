@@ -53,6 +53,7 @@ class RegistrationController extends _$RegistrationController {
   bool _tierRestored = false;
 
   void setTier(KycTier? tier) {
+    if (state.isTierLocked) return;
     // Only the tier changes. Everything fetched from the backend (document
     // statuses, payout, profile) still holds whichever tier the driver picks,
     // and the checklist doesn't re-fetch when the tier is switched in place.
