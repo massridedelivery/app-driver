@@ -786,22 +786,31 @@ class _JobCard extends StatelessWidget {
     vehicleTypeName: trip?.vehicleTypeName,
     pickupAddress: job.pickupAddress,
     driverNet: trip?.driverNet,
-    lines: [
-      // The promo row is the company's share of the fare, already counted in
-      // the fare and driver_net: listing it as "+฿50" read as extra income.
-      for (final t in job.transactions.where(
-        (t) => t.type != TransactionType.promoDiscount,
-      ))
-        JobCardLine(
-          label: t.type == TransactionType.commissionDeduction
-              ? commissionLabel(trip?.commissionRate)
-              : _TransactionTile._typeLabel(t.type, t.amount),
-          amount: t.amount,
-          badge: t.status == TransactionStatus.completed
-              ? null
-              : _StatusBadge(status: t.status),
-        ),
-    ],
+    advance: trip?.isScheduled ?? false,
+    scheduledAt: trip?.scheduledAt,
+    lines: switch (trip?.advanceSplit) {
+      // A booking fee: the fare without it, the driver's share in green.
+      final split? => advanceCardLines(
+        split,
+        commissionLabel: commissionLabel(trip?.commissionRate),
+      ),
+      null => [
+          // The promo row is the company's share of the fare, already counted in
+          // the fare and driver_net: listing it as "+฿50" read as extra income.
+          for (final t in job.transactions.where(
+            (t) => t.type != TransactionType.promoDiscount,
+          ))
+            JobCardLine(
+              label: t.type == TransactionType.commissionDeduction
+                  ? commissionLabel(trip?.commissionRate)
+                  : _TransactionTile._typeLabel(t.type, t.amount),
+              amount: t.amount,
+              badge: t.status == TransactionStatus.completed
+                  ? null
+                  : _StatusBadge(status: t.status),
+            ),
+      ],
+    },
     onTap: () =>
         AppNavigator.push(context, HistoryDetailScreen(jobId: job.jobId)),
   );

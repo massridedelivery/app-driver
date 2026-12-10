@@ -165,21 +165,30 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         cashCollected: first.trip?.cashCollected,
         walletCredit: first.trip?.walletCredit,
       ),
-      lines: [
-        for (final i in jobCardLines(rows))
-          JobCardLine(
-            label: historyLineLabel(i),
-            amount: i.amount ?? 0,
-            badge: i.status == HistoryStatus.cancelled
-                ? Text(
-                    'ยกเลิก',
-                    style: AppTypography.caption5.copyWith(
-                      color: AppColors.semanticSupportRedBgHigh,
-                    ),
-                  )
-                : null,
-          ),
-      ],
+      advance: first.trip?.isScheduled ?? false,
+      scheduledAt: first.trip?.scheduledAt,
+      lines: switch (first.trip?.advanceSplit) {
+        // A booking fee: the fare without it, the driver's share in green.
+        final split? => advanceCardLines(
+          split,
+          commissionLabel: commissionLabel(first.trip?.commissionRate),
+        ),
+        null => [
+            for (final i in jobCardLines(rows))
+              JobCardLine(
+                label: historyLineLabel(i),
+                amount: i.amount ?? 0,
+                badge: i.status == HistoryStatus.cancelled
+                    ? Text(
+                        'ยกเลิก',
+                        style: AppTypography.caption5.copyWith(
+                          color: AppColors.semanticSupportRedBgHigh,
+                        ),
+                      )
+                    : null,
+              ),
+        ],
+      },
       onTap: () => AppNavigator.push(context, HistoryDetailScreen(jobId: jobId)),
     );
   }

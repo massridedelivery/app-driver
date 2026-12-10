@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:massdrive/core/constants/app_typography.dart';
 import 'package:massdrive/core/theme/app_palette.dart';
 import 'package:massdrive/core/utils/baht.dart';
+import 'package:massdrive/features/history/domain/models/trip_earnings_split.dart';
 import 'package:massdrive/features/history/domain/models/service_icon.dart';
 
 /// Job-card palette (design 3): a plain card in the theme's surface colour,
@@ -20,6 +21,8 @@ class _CardColors {
     required this.divider,
     required this.net,
     required this.cancelled,
+    required this.bandBg,
+    required this.bandText,
   });
 
   final Color bg;
@@ -35,6 +38,10 @@ class _CardColors {
   /// Status bar / chip of a cancelled job.
   final Color cancelled;
 
+  /// The งานจองล่วงหน้า band across the top of a ride booked ahead.
+  final Color bandBg;
+  final Color bandText;
+
   static const dark = _CardColors(
     bg: Color(0xFF262932),
     border: Color(0x1AFFFFFF),
@@ -46,6 +53,8 @@ class _CardColors {
     divider: Color(0x24FFFFFF),
     net: Color(0xFF3DDC84),
     cancelled: Color(0xFFFF6B6B),
+    bandBg: Color(0xFF4A3312),
+    bandText: Color(0xFFFFC46B),
   );
 
   static const light = _CardColors(
@@ -59,6 +68,8 @@ class _CardColors {
     divider: Color(0xFFE2E8F0),
     net: Color(0xFF0D995C),
     cancelled: Color(0xFFDC2626),
+    bandBg: Color(0xFFFFF1E0),
+    bandText: Color(0xFF9A4A00),
   );
 
   static _CardColors of(BuildContext context) =>
@@ -67,14 +78,39 @@ class _CardColors {
 
 /// One money movement on a job card ("ค่าโดยสาร +฿2").
 class JobCardLine {
-  const JobCardLine({required this.label, required this.amount, this.badge});
+  const JobCardLine({
+    required this.label,
+    required this.amount,
+    this.badge,
+    this.accent = false,
+  });
 
   final String label;
   final double amount;
 
+  /// Money added on top of the fare (the advance booking fee): green.
+  final bool accent;
+
   /// Shown before the amount when the movement needs attention (pending…).
   final Widget? badge;
 }
+
+/// A ride booked ahead's lines: ค่าโดยสาร, ค่าจองล่วงหน้า +฿ in green, and
+/// the commission only when one was taken.
+List<JobCardLine> advanceCardLines(
+  TripEarningsSplit split, {
+  required String commissionLabel,
+}) => [
+  JobCardLine(label: 'ค่าโดยสาร', amount: split.fare.toDouble()),
+  if (split.advanceFeeShare > 0)
+    JobCardLine(
+      label: 'ค่าจองล่วงหน้า',
+      amount: split.advanceFeeShare.toDouble(),
+      accent: true,
+    ),
+  if (split.commission > 0)
+    JobCardLine(label: commissionLabel, amount: -split.commission.toDouble()),
+];
 
 /// The receipt layout's extras (ประวัติการให้บริการ): the sub-line shows
 /// "เวลา · กม. · วิธีจ่าย" instead of the pickup, the status bar follows the
@@ -129,7 +165,14 @@ class JobEarningsCard extends StatelessWidget {
     this.driverNet,
     this.onTap,
     this.receipt,
+    this.advance = false,
+    this.scheduledAt,
   });
+
+  /// A ride booked ahead (`is_scheduled`): a band across the top says so,
+  /// with the pickup time it was booked for ([scheduledAt]) when known.
+  final bool advance;
+  final DateTime? scheduledAt;
 
   /// Set → receipt layout (ประวัติการให้บริการ); null → the statement card.
   final JobReceiptInfo? receipt;
@@ -175,78 +218,85 @@ class JobEarningsCard extends StatelessWidget {
           onTap: onTap,
           child: Stack(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (advance) _advanceBand(c),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Image.asset(
-                          serviceIconAsset(
-                            service: service,
-                            vehicleTypeName: vehicleTypeName,
-                          ),
-                          width: 40,
-                          height: 40,
-                          fit: BoxFit.contain,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${serviceLabel(service: service, vehicleTypeName: vehicleTypeName)} · งาน #$shortId',
-                                style: AppTypography.caption3.copyWith(
-                                  color: c.title,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                        Row(
+                          children: [
+                            Image.asset(
+                              serviceIconAsset(
+                                service: service,
+                                vehicleTypeName: vehicleTypeName,
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                subLine,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.caption5.copyWith(
-                                  color: c.subtitle,
-                                ),
+                              width: 40,
+                              height: 40,
+                              fit: BoxFit.contain,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${serviceLabel(service: service, vehicleTypeName: vehicleTypeName)} · งาน #$shortId',
+                                    style: AppTypography.caption3.copyWith(
+                                      color: c.title,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    subLine,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.caption5.copyWith(
+                                      color: c.subtitle,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
+                            ),
+                            if (r != null && !r.statusOk) _statusChip(r, c),
+                          ],
                         ),
-                        if (r != null && !r.statusOk) _statusChip(r, c),
+                        _DashedRule(color: c.divider),
+                        for (final l in lines) _line(l, c),
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'รายได้สุทธิ',
+                              style: AppTypography.caption3.copyWith(
+                                color: c.title,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              driverNet == null
+                                  ? 'รอสรุปยอด'
+                                  : formatBaht(driverNet!.toDouble()),
+                              style: AppTypography.heading5.copyWith(
+                                color: c.net,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                        // How the customer paid — information only, it doesn't
+                        // change รายได้สุทธิ (promos are platform-funded).
+                        if (r != null && r.hasPromo)
+                          ..._customerPaidBlock(r, c),
                       ],
                     ),
-                    _DashedRule(color: c.divider),
-                    for (final l in lines) _line(l, c),
-                    const SizedBox(height: 6),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'รายได้สุทธิ',
-                          style: AppTypography.caption3.copyWith(
-                            color: c.title,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Text(
-                          driverNet == null
-                              ? 'รอสรุปยอด'
-                              : formatBaht(driverNet!.toDouble()),
-                          style: AppTypography.heading5.copyWith(
-                            color: c.net,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    // How the customer paid — information only, it doesn't
-                    // change รายได้สุทธิ (promos are platform-funded).
-                    if (r != null && r.hasPromo) ..._customerPaidBlock(r, c),
-                  ],
-                ),
+                  ),
+                ],
               ),
               // Status bar: green = completed, red = cancelled.
               Positioned(
@@ -258,6 +308,35 @@ class JobEarningsCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// Design D: "งานจองล่วงหน้า · นัดรับ 20:30" across the card's top.
+  Widget _advanceBand(_CardColors c) {
+    final at = scheduledAt;
+    final text = at == null
+        ? 'งานจองล่วงหน้า'
+        : 'งานจองล่วงหน้า · นัดรับ ${DateFormat('HH:mm').format(at.toLocal())}';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 6, 14, 6),
+      color: c.bandBg,
+      child: Row(
+        children: [
+          Icon(Icons.event_rounded, size: 14, color: c.bandText),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.caption5.copyWith(
+                color: c.bandText,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -317,7 +396,7 @@ class JobEarningsCard extends StatelessWidget {
   }
 
   Widget _line(JobCardLine l, _CardColors c) {
-    final color = l.amount >= 0 ? c.credit : c.debit;
+    final color = l.accent ? c.net : (l.amount >= 0 ? c.credit : c.debit);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(

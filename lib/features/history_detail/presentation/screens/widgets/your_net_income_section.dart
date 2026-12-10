@@ -16,8 +16,12 @@ class YourNetIncomeSection extends StatelessWidget {
     final theme = Theme.of(context);
     // Whole-baht figures come from the backend only (gross − commission ==
     // net). Until the trip settles they're null and the net shows as pending.
-    final gross = data.grossFare ?? data.total.round();
-    final commission = data.commission;
+    // A ride booked ahead: gross_fare holds the whole booking fee and
+    // commission the platform's part of it. Show the fare without the fee,
+    // the driver's share on its own line, and only a real commission.
+    final split = data.advanceSplit;
+    final gross = split?.fare ?? data.grossFare ?? data.total.round();
+    final commission = split?.commission ?? data.commission;
 
     return Container(
       width: double.infinity,
@@ -57,6 +61,15 @@ class YourNetIncomeSection extends StatelessWidget {
               const SizedBox(height: 6),
               _buildIncludedRow(context, label, amount),
             ],
+          if (split != null && split.advanceFeeShare > 0) ...[
+            const SizedBox(height: 12),
+            _buildInfoRow(
+              context,
+              title: "ค่าจองล่วงหน้า",
+              value: "+ ${_money(split.advanceFeeShare)}",
+              valueColor: AppColors.foundationGreen600,
+            ),
+          ],
           if (commission != null && commission > 0) ...[
             const SizedBox(height: 12),
             _buildInfoRow(
@@ -85,6 +98,7 @@ class YourNetIncomeSection extends StatelessWidget {
     BuildContext context, {
     required String title,
     required String value,
+    Color? valueColor,
   }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -98,7 +112,7 @@ class YourNetIncomeSection extends StatelessWidget {
         Text(
           value,
           style: AppTypography.caption4.copyWith(
-            color: context.palette.textPrimary,
+            color: valueColor ?? context.palette.textPrimary,
           ),
         ),
       ],

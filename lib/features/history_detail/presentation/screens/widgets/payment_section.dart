@@ -97,7 +97,9 @@ class PaymentSection extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
-          "รวม",
+          // What the customer handed over, not what the driver earned (that
+          // is รายได้สุทธิ below).
+          data.paymentMethod == 'เงินสด' ? "เก็บเงินสดจากลูกค้า" : "ลูกค้าชำระ",
           style: AppTypography.heading5.copyWith(
             color: context.palette.textPrimary,
           ),
