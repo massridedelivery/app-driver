@@ -33,6 +33,7 @@ class AdvanceRide {
     this.cashBlocked = false,
     this.note,
     this.reservedAt,
+    this.contactOpensAt,
   });
 
   final String id;
@@ -90,6 +91,12 @@ class AdvanceRide {
   /// When the driver claimed it (mine).
   final DateTime? reservedAt;
 
+  /// From when the driver holding it may chat with and call the customer
+  /// before setting off (mine, BE v1.6.29: scheduled_at less the office's
+  /// advance_contact_open_minutes). A time already past means open now.
+  /// Null when pre-ride contact is off: chat and calls open at "กำลังไป".
+  final DateTime? contactOpensAt;
+
   bool get isAirport => flightNumber != null;
 
   factory AdvanceRide.fromJson(Map<String, dynamic> j) {
@@ -130,6 +137,7 @@ class AdvanceRide {
       cashBlocked: j['cash_blocked'] == true,
       note: _str(j['note']),
       reservedAt: parseAdvanceTime(j['reserved_at']),
+      contactOpensAt: parseAdvanceTime(j['contact_opens_at']),
     );
   }
 

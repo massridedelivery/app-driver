@@ -104,9 +104,11 @@ class CallApiServiceImpl implements CallApiService {
       return await request();
     } on DioException catch (e) {
       final data = e.response?.data;
+      final at = data is Map ? data['contact_opens_at']?.toString() : null;
       throw CallError(
         status: e.response?.statusCode,
         code: data is Map ? data['code']?.toString() : null,
+        opensAt: DateTime.tryParse(at ?? '')?.toUtc(),
       );
     }
   }

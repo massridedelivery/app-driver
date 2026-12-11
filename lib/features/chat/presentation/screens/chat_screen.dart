@@ -12,7 +12,9 @@ import 'package:massdrive/core/theme/app_palette.dart';
 import 'package:massdrive/core/constants/app_typography.dart';
 import 'package:massdrive/features/call/domain/call_kind.dart';
 import 'package:massdrive/features/call/presentation/widgets/call_customer_button.dart';
+import 'package:massdrive/features/advance_booking/domain/advance_contact.dart';
 import 'package:massdrive/features/chat/data/chat_image_outbox.dart';
+import 'package:massdrive/features/chat/domain/chat_access.dart';
 import 'package:massdrive/features/chat/domain/chat_image_processing.dart';
 import 'package:massdrive/features/chat/domain/entities/chat_message.dart';
 import 'package:massdrive/features/chat/domain/entities/chat_vertical.dart';
@@ -503,15 +505,78 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             // instead of quick replies + input.
             if (_blocked)
               _buildBlockedBar()
-            else ...[
-              // Quick replies horizontal bar
-              _buildQuickRepliesBar(),
+            else
+              Consumer(
+                builder: (context, ref, child) {
+                  // Refused by the backend (pre-ride contact not open yet,
+                  // or no longer this driver's ride): say why instead.
+                  final denied = widget.previewMode
+                      ? null
+                      : ref.watch(
+                          chatControllerProvider(
+                            widget.jobId,
+                            widget.vertical,
+                          ).select((s) => s.denied),
+                        );
+                  if (denied != null) return _buildDeniedBar(denied);
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Quick replies horizontal bar
+                      _buildQuickRepliesBar(),
 
-              // Chat input bar
-              _buildInputBar(),
-            ],
+                      // Chat input bar
+                      _buildInputBar(),
+                    ],
+                  );
+                },
+              ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Shown in place of the composer when the backend refused the room.
+  Widget _buildDeniedBar(ChatAccessDenied denied) {
+    final opensAt = denied.opensAt;
+    final text = denied.notOpenYet
+        ? (opensAt == null
+              ? 'ยังแชทกับลูกค้าในงานนี้ไม่ได้'
+              : advanceContactOpensText(opensAt, DateTime.now()))
+        : 'แชทกับลูกค้าในงานนี้ไม่ได้แล้ว';
+    return Container(
+      key: const ValueKey('chat-denied'),
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+        16,
+        14,
+        16,
+        14 + MediaQuery.viewPaddingOf(context).bottom,
+      ),
+      decoration: BoxDecoration(
+        color: context.palette.surfaceAlt,
+        border: Border(
+          top: BorderSide(color: context.palette.border, width: 0.5),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            denied.notOpenYet ? Icons.schedule_rounded : Icons.block,
+            size: 18,
+            color: context.palette.textSecondary,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: AppTypography.caption3.copyWith(
+                color: context.palette.textSecondary,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -15,6 +15,7 @@ import 'package:massdrive/core/utils/map_marker_providers.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_errors.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_ride.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_time.dart';
+import 'package:massdrive/features/advance_booking/presentation/widgets/advance_contact_bar.dart';
 import 'package:massdrive/features/advance_booking/presentation/widgets/advance_ride_card.dart';
 import 'package:massdrive/features/advance_booking/presentation/widgets/advance_tone.dart';
 
@@ -111,6 +112,11 @@ class _AdvanceRideDetailScreenState extends State<AdvanceRideDetailScreen> {
                   : _ClaimTerms(ride: ride, now: _now),
             ),
           ),
+          if (widget.held && ride.contactOpensAt != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: AdvanceContactBar(ride: ride, now: _now),
+            ),
         ],
       ),
       bottomNavigationBar: _BottomBar(
