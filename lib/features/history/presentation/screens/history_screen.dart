@@ -12,7 +12,9 @@ import 'package:massdrive/core/theme/app_palette.dart';
 import 'package:massdrive/core/constants/app_typography.dart';
 import 'package:massdrive/core/navigation/app_navigator.dart';
 import 'package:massdrive/features/history/presentation/controllers/history_controller.dart';
+import 'package:massdrive/features/history/presentation/widgets/cancelled_trips_list.dart';
 import 'package:massdrive/features/history/presentation/widgets/history_item.dart';
+import 'package:massdrive/features/history/presentation/widgets/trip_status_tabs.dart';
 import 'package:massdrive/features/history/presentation/widgets/date_selector.dart';
 import 'package:massdrive/features/history_detail/presentation/screens/history_detail_screen.dart';
 
@@ -28,6 +30,7 @@ class HistoryScreen extends ConsumerStatefulWidget {
 
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   final ScrollController _scrollController = ScrollController();
+  TripStatusFilter _filter = TripStatusFilter.completed;
 
   @override
   void initState() {
@@ -64,36 +67,45 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         color: context.palette.bg,
         child: Column(
           children: [
-            DateSelector(
-              selectedDate: state.selectedDate,
-              onSelected: (date) => ref
-                  .read(historyControllerProvider.notifier)
-                  .setDateFilter(date),
+            TripStatusTabs(
+              value: _filter,
+              onChanged: (f) => setState(() => _filter = f),
             ),
-            Expanded(
-              child: state.isLoading
-                  ? const Center(child: MassLoadingM(size: 72))
-                  : state.items.isEmpty
-                      ? _buildEmptyState()
-                      : CustomScrollView(
-                          controller: _scrollController,
-                          slivers: [
-                            SliverPadding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
+            // Cancelled rides come a page at a time, with no date filter.
+            if (_filter == TripStatusFilter.cancelled)
+              const Expanded(child: CancelledTripsList())
+            else ...[
+              DateSelector(
+                selectedDate: state.selectedDate,
+                onSelected: (date) => ref
+                    .read(historyControllerProvider.notifier)
+                    .setDateFilter(date),
+              ),
+              Expanded(
+                child: state.isLoading
+                    ? const Center(child: MassLoadingM(size: 72))
+                    : state.items.isEmpty
+                        ? _buildEmptyState()
+                        : CustomScrollView(
+                            controller: _scrollController,
+                            slivers: [
+                              SliverPadding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                sliver: _buildCards(state),
                               ),
-                              sliver: _buildCards(state),
-                            ),
-                            // Clear the Android edge-to-edge system nav.
-                            SliverToBoxAdapter(
-                              child: SizedBox(
-                                height:
-                                    MediaQuery.viewPaddingOf(context).bottom,
+                              // Clear the Android edge-to-edge system nav.
+                              SliverToBoxAdapter(
+                                child: SizedBox(
+                                  height:
+                                      MediaQuery.viewPaddingOf(context).bottom,
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-            ),
+                            ],
+                          ),
+              ),
+            ],
           ],
         ),
       ),

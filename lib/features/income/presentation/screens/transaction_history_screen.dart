@@ -19,6 +19,8 @@ import 'package:massdrive/features/wallet/domain/enums/transaction_type.dart';
 import 'package:massdrive/features/wallet/presentation/controllers/transaction_controller.dart';
 import 'package:massdrive/features/dependency_injection.dart';
 import 'package:massdrive/features/history/domain/models/trip_history_rows.dart';
+import 'package:massdrive/features/history/presentation/widgets/cancelled_trips_list.dart';
+import 'package:massdrive/features/history/presentation/widgets/trip_status_tabs.dart';
 import 'package:massdrive/features/history_detail/presentation/screens/history_detail_screen.dart';
 import 'package:massdrive/features/income/presentation/money_text.dart';
 import 'package:massdrive/features/income/presentation/statement_entries.dart';
@@ -52,6 +54,9 @@ class _TransactionHistoryScreenState
   /// Vehicle type + backend net per job, for the job cards. Best effort: the
   /// cards fall back to the generic ride icon and "รอสรุปยอด" without it.
   Map<String, TripSummary> _trips = const {};
+
+  /// รายการทั้งหมด (jobs) can switch to the cancelled rides.
+  TripStatusFilter _filter = TripStatusFilter.completed;
 
   @override
   void initState() {
@@ -109,34 +114,44 @@ class _TransactionHistoryScreenState
       backgroundColor: context.palette.bg,
       body: Column(
         children: [
-          // ── Total count banner ──────────────────────────────────────
-          // The API total counts every row, so only show it unfiltered.
-          if (!state.isLoading &&
-              state.total > 0 &&
-              widget.scope == StatementScope.all)
-            Container(
-              width: double.infinity,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              color: context.palette.surfaceAlt,
-              child: Text(
-                'ทั้งหมด ${state.total} รายการ',
-                style: AppTypography.caption4.copyWith(
-                  color: context.palette.textSecondary,
+          if (widget.scope == StatementScope.jobs)
+            TripStatusTabs(
+              value: _filter,
+              onChanged: (f) => setState(() => _filter = f),
+            ),
+          if (widget.scope == StatementScope.jobs &&
+              _filter == TripStatusFilter.cancelled)
+            const Expanded(child: CancelledTripsList())
+          else ...[
+            // ── Total count banner ──────────────────────────────────────
+            // The API total counts every row, so only show it unfiltered.
+            if (!state.isLoading &&
+                state.total > 0 &&
+                widget.scope == StatementScope.all)
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                color: context.palette.surfaceAlt,
+                child: Text(
+                  'ทั้งหมด ${state.total} รายการ',
+                  style: AppTypography.caption4.copyWith(
+                    color: context.palette.textSecondary,
+                  ),
                 ),
               ),
-            ),
 
-          // ── List / Loading / Empty ───────────────────────────────────
-          Expanded(
-            child: state.isLoading
-                ? const Center(child: MassLoadingM(size: 72))
-                // A failed fetch is not an empty ledger — saying "no history"
-                // when the request errored is as misleading as inventing rows.
-                : state.errorMessage.isNotEmpty && state.transactions.isEmpty
-                    ? _buildErrorState(state.errorMessage)
-                    : _buildScoped(state),
-          ),
+            // ── List / Loading / Empty ───────────────────────────────────
+            Expanded(
+              child: state.isLoading
+                  ? const Center(child: MassLoadingM(size: 72))
+                  // A failed fetch is not an empty ledger — saying "no history"
+                  // when the request errored is as misleading as inventing rows.
+                  : state.errorMessage.isNotEmpty && state.transactions.isEmpty
+                      ? _buildErrorState(state.errorMessage)
+                      : _buildScoped(state),
+            ),
+          ],
         ],
       ),
     );
