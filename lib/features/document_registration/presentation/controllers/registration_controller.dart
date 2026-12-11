@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:massdrive/features/document_registration/domain/tier_lock.dart';
 import 'package:massdrive/core/constants/media_category.dart';
 import 'package:massdrive/core/utils/friendly_error.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -89,9 +90,26 @@ class RegistrationController extends _$RegistrationController {
       await _repository.saveKycTier(tier);
       return true;
     } catch (e) {
+      if (isTierLockedError(e)) {
+        _onTierLocked();
+        return false;
+      }
       debugPrint('RegistrationController: kyc_tier not saved: $e');
       return false;
     }
+  }
+
+  /// The server keeps the kind of work the application went with: show that
+  /// one again, lock the pick, and let the screen open เพิ่มประเภทงาน.
+  void _onTierLocked() {
+    if (!ref.mounted) return;
+    final kept = state.server?.tier;
+    state = state.copyWith(
+      selectedTier: kept,
+      tierLockedByServer: true,
+      tierLockedNotices: state.tierLockedNotices + 1,
+    );
+    unawaited(refreshServerChecklist());
   }
 
   Future<void> fetchStatus() async {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:massdrive/core/constants/app_routes.dart';
 import 'package:massdrive/features/referral/presentation/widgets/referral_code_field.dart';
 import 'package:massdrive/common/widgets/indicator/mass_loading_m.dart';
 
@@ -65,9 +66,26 @@ class _RegistrationChecklistScreenState
   }
 
   void _onState(RegistrationState? prev, RegistrationState next) {
+    if (next.tierLockedNotices > (prev?.tierLockedNotices ?? 0)) {
+      _onTierLocked();
+    }
     if (next.overallStatus != RegistrationStateStatus.approved) return;
     _tracked.addAll(openReuploads(next.remoteDocuments).map((d) => d.type));
     _maybeLeave();
+  }
+
+  /// The server kept the kind of work the application went with (409
+  /// tier_locked): say so, and open เพิ่มประเภทงาน, the way to add one.
+  void _onTierLocked() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'ส่งใบสมัครแล้ว เปลี่ยนประเภทงานไม่ได้ ขอเพิ่มประเภทงานได้ที่นี่',
+        ),
+      ),
+    );
+    context.push(AppRoutes.workUpgradeNamedPage);
   }
 
   /// Every document sent back has been approved: say so and go home.

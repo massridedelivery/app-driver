@@ -60,6 +60,15 @@ class RegistrationState {
   /// decides which steps are required.
   final ServerChecklist? server;
 
+  /// The server refused a change of the kind of work (409 `tier_locked`,
+  /// BE v1.6.30): the application went out already (perhaps from another
+  /// phone), so the pick stays as it is.
+  final bool tierLockedByServer;
+
+  /// Counts those refusals, so the screen reacts to each one (opens
+  /// เพิ่มประเภทงาน) and not to a rebuild.
+  final int tierLockedNotices;
+
   const RegistrationState({
     this.isLoading = false,
     this.errorMessage,
@@ -82,6 +91,8 @@ class RegistrationState {
     this.remoteDocuments = const {},
     this.missingDocuments = const {},
     this.server,
+    this.tierLockedByServer = false,
+    this.tierLockedNotices = 0,
   });
 
   /// Whether [type] is a required step: the server's `required` once read,
@@ -111,7 +122,8 @@ class RegistrationState {
   /// documents it is reviewed by follow it, so the driver can't pick another
   /// one here. Adding work later goes through เพิ่มประเภทงาน.
   bool get isTierLocked =>
-      selectedTier != null && (isConsentGiven || server?.submittedAt != null);
+      selectedTier != null &&
+      (isConsentGiven || server?.submittedAt != null || tierLockedByServer);
 
   bool get isAllStepsExceptConsentCompleted {
     if (selectedTier == null) return false;
@@ -170,6 +182,8 @@ class RegistrationState {
     Map<DocumentType, DriverDocumentModel>? remoteDocuments,
     Set<DocumentType>? missingDocuments,
     ServerChecklist? server,
+    bool? tierLockedByServer,
+    int? tierLockedNotices,
   }) {
     return RegistrationState(
       isLoading: isLoading ?? this.isLoading,
@@ -201,6 +215,8 @@ class RegistrationState {
       remoteDocuments: remoteDocuments ?? this.remoteDocuments,
       missingDocuments: missingDocuments ?? this.missingDocuments,
       server: server ?? this.server,
+      tierLockedByServer: tierLockedByServer ?? this.tierLockedByServer,
+      tierLockedNotices: tierLockedNotices ?? this.tierLockedNotices,
     );
   }
 }
