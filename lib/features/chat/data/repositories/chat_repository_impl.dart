@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:massdrive/features/chat/data/sources/chat_api_service.dart';
+import 'package:massdrive/features/chat/domain/chat_access.dart';
 import 'package:massdrive/features/chat/domain/entities/chat_message.dart';
 import 'package:massdrive/features/chat/domain/entities/chat_vertical.dart';
 import 'package:massdrive/features/chat/domain/repositories/chat_repository.dart';
@@ -31,6 +32,9 @@ class ChatRepositoryImpl implements ChatRepository {
           .map((item) => ChatMessage.fromJson(item as Map<String, dynamic>))
           .toList();
     } catch (e) {
+      // Refused (not this driver's ride, or pre-ride contact not open):
+      // the screen says so instead of an empty room.
+      if (chatAccessDeniedFrom(e) case final denied?) throw denied;
       debugPrint('ChatRepository: getChatHistory error: $e');
       return [];
     }
@@ -55,6 +59,7 @@ class ChatRepositoryImpl implements ChatRepository {
       final data = response.data;
       return data?['message'] == 'sent' || response.statusCode == 201;
     } catch (e) {
+      if (chatAccessDeniedFrom(e) case final denied?) throw denied;
       debugPrint('ChatRepository: sendMessageRest error: $e');
       return false;
     }

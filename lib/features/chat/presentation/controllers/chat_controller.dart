@@ -2,7 +2,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:massdrive/core/models/socket_message_model.dart';
 import 'package:massdrive/core/services/socket_service.dart';
+import 'package:massdrive/features/advance_booking/domain/advance_pushes.dart';
 import 'package:massdrive/features/chat/data/chat_image_outbox.dart';
+import 'package:massdrive/features/chat/domain/chat_access.dart';
 import 'package:massdrive/features/chat/domain/entities/chat_message.dart';
 import 'package:massdrive/features/chat/domain/entities/chat_vertical.dart';
 import 'package:massdrive/features/chat/domain/repositories/chat_repository.dart';
@@ -20,11 +22,16 @@ class ChatState {
   final bool isLoading;
   final String? error;
 
+  /// The backend refused this room (403): the composer gives way to
+  /// why. Cleared by a read that goes through.
+  final ChatAccessDenied? denied;
+
   const ChatState({
     this.messages = const [],
     this.pending = const [],
     this.isLoading = false,
     this.error,
+    this.denied,
   });
 
   ChatState copyWith({
@@ -32,12 +39,15 @@ class ChatState {
     List<OutboxItem>? pending,
     bool? isLoading,
     String? error,
+    ChatAccessDenied? denied,
+    bool clearDenied = false,
   }) {
     return ChatState(
       messages: messages ?? this.messages,
       pending: pending ?? this.pending,
       isLoading: isLoading ?? this.isLoading,
       error: error ?? this.error,
+      denied: clearDenied ? null : (denied ?? this.denied),
     );
   }
 }
@@ -168,20 +178,36 @@ class ChatController extends _$ChatController {
       state = state.copyWith(
         messages: _chronological(history),
         isLoading: false,
+        clearDenied: true,
       );
       _syncPending();
+    } on ChatAccessDenied catch (d) {
+      _onDenied(d);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
     }
   }
 
+  /// A refused room: say why, and have "งานของฉัน" read again — a ride
+  /// booked ahead may have moved to another driver or been given back.
+  void _onDenied(ChatAccessDenied d) {
+    state = state.copyWith(isLoading: false, denied: d);
+    AdvanceBookingUpdates.instance.notifyChanged();
+  }
+
   Future<void> sendMessage(String text) async {
-    final ok = await _chatRepository.sendMessageRest(
-      id: _jobId,
-      vertical: _vertical,
-      msgType: 'text',
-      text: text,
-    );
+    final bool ok;
+    try {
+      ok = await _chatRepository.sendMessageRest(
+        id: _jobId,
+        vertical: _vertical,
+        msgType: 'text',
+        text: text,
+      );
+    } on ChatAccessDenied catch (d) {
+      _onDenied(d);
+      return;
+    }
     // The backend echoes the message back over the WS; re-sync as a safety net
     // in case that push is missed. Dedup by id prevents duplicates.
     if (ok) {
