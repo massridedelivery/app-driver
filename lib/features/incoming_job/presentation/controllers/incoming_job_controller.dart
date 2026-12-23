@@ -247,6 +247,7 @@ class IncomingJobController extends _$IncomingJobController {
   }
 
   void resumeJob(IncomingJobModel job) {
+    JobCancellations.instance.onTaken(job.jobId);
     state = state.copyWith(currentJob: job, isModalVisible: false);
   }
 
@@ -388,8 +389,8 @@ class IncomingJobController extends _$IncomingJobController {
       if (kDebugMode) debugPrint('IncomingJobController: food accept failed: $e');
       outcome = foodAcceptOutcomeOf(e);
       if (outcome == AcceptOutcome.failed) {
-        final held = await _activeFoodOrder();
-        if (held?.json['id']?.toString() == job.jobId) {
+        final held = await _activeFoodOrder(job.jobId);
+        if (held != null) {
           outcome = AcceptOutcome.accepted;
         }
       }
@@ -399,10 +400,11 @@ class IncomingJobController extends _$IncomingJobController {
       case AcceptOutcome.accepted:
         _sendLocationUpdate();
         state = state.copyWith(isModalVisible: false);
+        JobCancellations.instance.onTaken(job.jobId);
         // The offer carries no customer and no status: take the order as the
         // backend now holds it (restaurant still preparing, or ready).
-        final held = await _activeFoodOrder();
-        if (held != null && held.json['id']?.toString() == job.jobId) {
+        final held = await _activeFoodOrder(job.jobId);
+        if (held != null) {
           resumeJob(IncomingJobModel.fromJson(held.json));
         }
         AppRouter.router.go(AppRoutes.foodLiveNamedPage, extra: held?.status);
@@ -420,12 +422,15 @@ class IncomingJobController extends _$IncomingJobController {
     return outcome;
   }
 
-  /// The order the backend has this driver on, or null (none, or offline).
-  Future<({Map<String, dynamic> json, String? status})?>
-  _activeFoodOrder() async {
+  /// [orderId] as the backend has this driver on it, or null (they aren't,
+  /// or offline).
+  Future<({Map<String, dynamic> json, String? status})?> _activeFoodOrder(
+    String orderId,
+  ) async {
     try {
       return activeFoodOrderFrom(
         await getIt<JobLiveRepository>().getActiveFoodOrder(),
+        orderId: orderId,
       );
     } catch (e) {
       if (kDebugMode) debugPrint('IncomingJobController: food active failed: $e');
@@ -448,8 +453,8 @@ class IncomingJobController extends _$IncomingJobController {
       return;
     }
     PushNotificationService.instance.cancelJobAlerts();
-    final held = await _activeFoodOrder();
-    final json = held != null && held.json['id']?.toString() == orderId
+    final held = await _activeFoodOrder(orderId);
+    final json = held != null
         ? held.json
         : (frameOrder != null ? foodOrderAsJobJson(frameOrder) : null);
     if (json == null) return;
@@ -463,6 +468,48 @@ class IncomingJobController extends _$IncomingJobController {
       AppRoutes.foodLiveNamedPage,
       extra: held?.status ?? frameOrder?['status']?.toString(),
     );
+  }
+
+  /// A tapped `driver_assigned` / `order_ready` push about [orderId]: opens
+  /// its live screen if GET .../orders/active has the driver on it, else
+  /// goes home. Another job or offer on screen is left alone, and so is this
+  /// order's own screen when the backend can't be asked.
+  Future<void> openFoodOrderFromPush(String orderId) async {
+    PushNotificationService.instance.cancelJobAlerts();
+    Object? body;
+    var asked = true;
+    try {
+      body = await getIt<JobLiveRepository>().getActiveFoodOrder();
+    } catch (e) {
+      asked = false;
+      if (kDebugMode) debugPrint('IncomingJobController: food push: $e');
+    }
+    final held = activeFoodOrderFrom(body, orderId: orderId);
+    if (held != null) {
+      try {
+        resumeJob(IncomingJobModel.fromJson(held.json));
+        AppRouter.router.go(AppRoutes.foodLiveNamedPage, extra: held.status);
+        return;
+      } catch (e) {
+        if (kDebugMode) debugPrint('IncomingJobController: food push: $e');
+      }
+    }
+    if (AppRouter.isOnJobOrOffer) {
+      if (asked &&
+          state.currentJob?.jobId == orderId &&
+          foodHoldOf(body, orderId).hold == FoodHold.gone &&
+          !JobCancellations.instance.isDriverEnding(orderId)) {
+        JobCancellations.instance.report(
+          JobCancelEvent(
+            orderId,
+            title: foodNotYoursTitle,
+            message: foodNotYoursMessage,
+          ),
+        );
+      }
+      return;
+    }
+    AppRouter.router.go(AppRoutes.homeNamedPage);
   }
 
   void declineJob() {

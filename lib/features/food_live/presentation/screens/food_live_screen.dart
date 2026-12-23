@@ -21,8 +21,17 @@ import 'package:massdrive/features/call/presentation/widgets/call_customer_butto
 import 'package:massdrive/features/chat/domain/entities/chat_vertical.dart';
 import 'package:massdrive/features/chat/presentation/screens/chat_screen.dart';
 import 'package:massdrive/core/utils/baht.dart';
+import 'package:massdrive/features/home/presentation/screens/home_screen.dart';
 import 'package:massdrive/features/incoming_job/domain/models/offer_headline.dart';
+import 'package:massdrive/core/constants/app_routes.dart';
+import 'package:massdrive/core/services/job_cancellation.dart';
+import 'package:massdrive/core/services/push_notification_service.dart';
+import 'package:massdrive/features/food_live/data/no_show_store.dart';
+import 'package:massdrive/features/food_live/data/food_proof_photo.dart';
+import 'package:massdrive/features/food_live/domain/food_finish.dart';
+import 'package:massdrive/features/food_live/domain/food_proof_flow.dart';
 import 'package:massdrive/features/food_live/domain/food_order.dart';
+import 'package:massdrive/features/food_live/presentation/widgets/food_finish_widgets.dart';
 import 'package:massdrive/features/job_live/domain/repositories/job_live_repository.dart';
 
 /// Driver's active food delivery screen using REST API for state transitions.
@@ -31,6 +40,9 @@ import 'package:massdrive/features/job_live/domain/repositories/job_live_reposit
 ///   1. heading_to_restaurant → "ถึงร้านแล้ว" → arrive API
 ///   2. at_restaurant → "รับอาหารแล้ว" → POST /api/food/driver/orders/:id/picked-up
 ///   3. delivering → "ส่งอาหารสำเร็จ" → POST /api/food/driver/orders/:id/delivered
+///
+/// Two ways out besides: "คืนงานนี้" before the pick-up, and after it
+/// "ติดต่อลูกค้าไม่ได้" → a wait → "ปิดงาน: ส่งไม่สำเร็จ" ([FoodFinish]).
 ///
 /// The driver holds the order from the restaurant's accept on (BE v1.6.26):
 /// while it is RESTAURANT_ACCEPTED / PREPARING the screen says
@@ -54,6 +66,29 @@ class _FoodLiveScreenState extends ConsumerState<FoodLiveScreen> {
   late bool _preparing = isRestaurantPreparing(widget.initialStatus);
   StreamSubscription<dynamic>? _statusSub;
   bool _isLoading = false;
+
+  final _finish = FoodFinish(
+    getIt<FoodDeliveryApiService>(),
+    getIt<JobLiveRepository>(),
+  );
+  final _noShows = const NoShowStore();
+
+  /// The photo step of the two endings, with the photo kept between tries.
+  late FoodProofFlow _deliveryProof = _proofFlow(
+    ask: showDeliveryPhotoSheet,
+    withoutLabel: 'ส่งโดยไม่มีรูป',
+  );
+  late FoodProofFlow _failedProof = _proofFlow(
+    ask: showCloseAsFailedSheet,
+    withoutLabel: 'ปิดงานโดยไม่มีรูป',
+  );
+
+  /// When the driver reported the customer missing, while they wait.
+  DateTime? _noShowAt;
+
+  /// Another order took this one's place on the screen: its status comes
+  /// with the next [FoodLiveScreen.initialStatus].
+  bool _switched = false;
   final DirectionsService _directionsService = DirectionsService();
   Set<Polyline> _polylines = {};
 
@@ -81,14 +116,69 @@ class _FoodLiveScreenState extends ConsumerState<FoodLiveScreen> {
       final id = ref.read(incomingJobControllerProvider).currentJob?.jobId;
       if (f == null || f.orderId != id || f.status == null || !mounted) return;
       if (isFoodOrderEndedFrame(f.type, f.status)) return;
-      setState(() => _preparing = isRestaurantPreparing(f.status));
+      _applyStatus(f.status);
     });
+    _restoreNoShow();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadRoute();
 
       // A cancelled order is closed by the app-root JobCancelListener.
     });
+  }
+
+  String? get _orderId =>
+      ref.read(incomingJobControllerProvider).currentJob?.jobId;
+
+  @override
+  void didUpdateWidget(covariant FoodLiveScreen old) {
+    super.didUpdateWidget(old);
+    // The same route opened again (a push, an assignment) with a fresh status.
+    if (_switched || widget.initialStatus != old.initialStatus) {
+      _switched = false;
+      _applyStatus(widget.initialStatus);
+    }
+  }
+
+  /// Moves the screen on to the order's backend [status], never back.
+  void _applyStatus(String? status) {
+    if (status == null || !mounted) return;
+    final pickedUp = foodLiveStateFor(status) == FoodLiveState.delivering;
+    final moved = pickedUp && _currentState != FoodLiveState.delivering;
+    setState(() {
+      _preparing = isRestaurantPreparing(status);
+      if (moved) _currentState = FoodLiveState.delivering;
+    });
+    if (moved) _loadRoute();
+  }
+
+  /// The driver was put on another order while this screen was open.
+  void _onOrderSwitched() {
+    setState(() {
+      _switched = true;
+      _currentState = FoodLiveState.headingToRestaurant;
+      _preparing = false;
+      _noShowAt = null;
+      _deliveryProof = _proofFlow(
+        ask: showDeliveryPhotoSheet,
+        withoutLabel: 'ส่งโดยไม่มีรูป',
+      );
+      _failedProof = _proofFlow(
+        ask: showCloseAsFailedSheet,
+        withoutLabel: 'ปิดงานโดยไม่มีรูป',
+      );
+    });
+    _restoreNoShow();
+    _loadRoute();
+  }
+
+  Future<void> _restoreNoShow() async {
+    final id = _orderId;
+    if (id == null) return;
+    final at = await _noShows.read(id);
+    if (at != null && mounted && _orderId == id) {
+      setState(() => _noShowAt = at);
+    }
   }
 
   /// Fetches the route polyline from Directions API based on current food state.
@@ -153,6 +243,12 @@ class _FoodLiveScreenState extends ConsumerState<FoodLiveScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(
+      incomingJobControllerProvider.select((s) => s.currentJob?.jobId),
+      (previous, next) {
+        if (previous != null && next != null) _onOrderSwitched();
+      },
+    );
     // Nav-bar inset read at screen level — the sheet builder's context reports 0.
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     return Scaffold(
@@ -286,9 +382,16 @@ class _FoodLiveScreenState extends ConsumerState<FoodLiveScreen> {
                       const SizedBox(height: 20),
                       _buildOrderItemsList(),
                       const SizedBox(height: 20),
-                      _buildContactRow(),
-                      const SizedBox(height: 24),
+                      if (_noShowAt case final since?
+                          when _currentState == FoodLiveState.delivering) ...[
+                        _buildWaitingCard(since),
+                        const SizedBox(height: 16),
+                      ] else ...[
+                        _buildContactRow(),
+                        const SizedBox(height: 24),
+                      ],
                       _buildActionButton(),
+                      _buildWayOut(),
                     ],
                   ),
                 ),
@@ -720,34 +823,66 @@ class _FoodLiveScreenState extends ConsumerState<FoodLiveScreen> {
         _bottomAction(
           Icons.chat_bubble_outline,
           'แชท',
-          onTap: currentJob == null
-              ? null
-              : () {
-                  AppNavigator.push(
-                    context,
-                    ChatScreen(
-                      jobId: currentJob.jobId,
-                      passengerName: currentJob.passengerName,
-                      vertical: ChatVertical.food,
-                    ),
-                  );
-                },
+          onTap: currentJob == null ? null : _openChat,
         ),
-        // Calls the customer only — never the restaurant.
-        if (currentJob != null)
-          CallCustomerButton(
-            kind: CallKind.food,
-            jobId: currentJob.jobId,
-            status: _currentState == FoodLiveState.delivering
-                ? 'DRIVER_PICKED_UP'
-                : 'DRIVER_ASSIGNED',
-            customerName: currentJob.passengerName,
-            builder: (context, onCall) =>
-                _bottomAction(Icons.phone_outlined, 'โทรฟรี', onTap: onCall),
-          ),
+        _callButton(
+          (context, onCall) =>
+              _bottomAction(Icons.phone_outlined, 'โทรฟรี', onTap: onCall),
+        ),
         _bottomAction(Icons.help_outline, 'ช่วยเหลือ'),
         _bottomAction(Icons.more_horiz, 'อื่นๆ'),
       ],
+    );
+  }
+
+  /// While waiting for a customer who isn't there: how long so far, with
+  /// call and chat still at hand.
+  Widget _buildWaitingCard(DateTime since) => FoodWaitingCard(
+    since: since,
+    actions: [
+      _callButton(
+        (context, onCall) => FoodRoundButton(
+          icon: Icons.phone_outlined,
+          label: 'โทรฟรี',
+          onPressed: onCall,
+        ),
+      ),
+      FoodRoundButton(
+        icon: Icons.chat_bubble_outline,
+        label: 'แชท',
+        onPressed: _openChat,
+      ),
+    ],
+  );
+
+  void _openChat() {
+    final job = ref.read(incomingJobControllerProvider).currentJob;
+    if (job == null) return;
+    AppNavigator.push(
+      context,
+      ChatScreen(
+        jobId: job.jobId,
+        passengerName: job.passengerName,
+        vertical: ChatVertical.food,
+      ),
+    );
+  }
+
+  /// Calls the customer only — never the restaurant. Draws nothing while the
+  /// order can't be called.
+  Widget _callButton(
+    Widget Function(BuildContext context, VoidCallback onCall) builder,
+  ) {
+    final job = ref.read(incomingJobControllerProvider).currentJob;
+    if (job == null) return const SizedBox.shrink();
+    return CallCustomerButton(
+      kind: CallKind.food,
+      jobId: job.jobId,
+      status: _currentState == FoodLiveState.delivering
+          ? 'DRIVER_PICKED_UP'
+          : 'DRIVER_ASSIGNED',
+      customerName: job.passengerName,
+      builder: builder,
     );
   }
 
@@ -822,73 +957,231 @@ class _FoodLiveScreenState extends ConsumerState<FoodLiveScreen> {
     );
   }
 
-  /// Handle state transitions using REST API calls
-  Future<void> _handleStateTransition() async {
-    final jobId = ref.read(incomingJobControllerProvider).currentJob?.jobId;
-    if (jobId == null) return;
+  /// The way out of an order the driver can't deliver: give it back before
+  /// the pick-up; after it, report the customer missing, then close.
+  Widget _buildWayOut() {
+    final (label, icon, onPressed) = switch (_currentState) {
+      FoodLiveState.headingToRestaurant || FoodLiveState.atRestaurant => (
+        'คืนงานนี้',
+        Icons.assignment_return_outlined,
+        _giveBack,
+      ),
+      FoodLiveState.delivering when _noShowAt == null => (
+        'ติดต่อลูกค้าไม่ได้',
+        Icons.person_off_outlined,
+        _reportNoShow,
+      ),
+      FoodLiveState.delivering => (
+        'ปิดงาน: ส่งไม่สำเร็จ',
+        Icons.cancel_outlined,
+        _closeAsFailed,
+      ),
+    };
+    return FoodSecondaryButton(
+      label: label,
+      icon: icon,
+      onPressed: _isLoading ? null : onPressed,
+    );
+  }
 
-    setState(() => _isLoading = true);
-
-    try {
-      final apiService = getIt<FoodDeliveryApiService>();
-
-      switch (_currentState) {
-        case FoodLiveState.headingToRestaurant:
-          // Driver arrived at restaurant — no specific food API for this,
-          // use the socket to notify or just transition locally
-          ref.read(socketServiceProvider).updateJobStatus(
-            jobId,
-            'ARRIVED_AT_RESTAURANT',
-          );
-          setState(() {
-            _currentState = FoodLiveState.atRestaurant;
-          });
-          debugPrint('FoodLiveScreen: ✅ Arrived at restaurant');
-          // Keep same route (still heading to restaurant area)
-          break;
-
-        case FoodLiveState.atRestaurant:
-          // Still cooking: the backend refuses a pick-up before
-          // READY_FOR_PICKUP. Ask again in case the ready frame was missed.
-          if (_preparing && await _stillPreparing(jobId)) {
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('ร้านยังเตรียมอาหารไม่เสร็จ รอสักครู่'),
-                ),
-              );
-            }
-            break;
-          }
-          // Driver picked up food → REST API
-          await apiService.pickedUpOrder(jobId);
-          setState(() {
-            _currentState = FoodLiveState.delivering;
-          });
-          _loadRoute(); // Reload: restaurant → customer
-          debugPrint('FoodLiveScreen: ✅ Food picked up via REST API');
-          break;
-
-        case FoodLiveState.delivering:
-          // Driver delivered food → REST API
-          await apiService.deliveredOrder(jobId);
-          debugPrint('FoodLiveScreen: ✅ Food delivered via REST API');
-          if (mounted) {
-            context.push('/payment');
-          }
-          break;
-      }
-    } catch (e) {
-      debugPrint('FoodLiveScreen: ❌ State transition error: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('เกิดข้อผิดพลาด: $e')),
+  FoodProofFlow _proofFlow({
+    required Future<ProofChoice?> Function(BuildContext context, {bool kept})
+    ask,
+    required String withoutLabel,
+  }) {
+    // The order may end, or another take its place, behind a sheet or the
+    // camera: then nothing more is sent for this one.
+    final id = _orderId;
+    bool here() => mounted && _orderId == id;
+    return FoodProofFlow(
+      ask: ({required kept}) async {
+        if (!here()) return null;
+        final choice = await ask(context, kept: kept);
+        return here() ? choice : null;
+      },
+      take: () async {
+        if (!here()) return null;
+        try {
+          final photo = await ref.read(foodProofCameraProvider)();
+          return here() ? photo : null;
+        } catch (_) {
+          _say('เปิดกล้องไม่ได้ กรุณาอนุญาตการใช้กล้องในการตั้งค่า');
+          return null;
+        }
+      },
+      upload: (jpeg) => ref.read(foodProofUploadProvider)(jpeg),
+      uploadFailed: ({required required}) async {
+        if (!here()) return null;
+        final next = await showPhotoFailedSheet(
+          context,
+          withoutLabel: required ? null : withoutLabel,
         );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+        return here() ? next : null;
+      },
+    );
+  }
+
+  /// Shown over the map: at the bottom it would cover the buttons it is
+  /// about. [leaving]: it is read on the next screen, in the usual place.
+  void _say(String? message, {bool leaving = false}) {
+    if (message == null || !mounted) return;
+    final height = MediaQuery.sizeOf(context).height;
+    final sheet = _sheetController.isAttached
+        ? _sheetController.size
+        : _sheetFitExtent;
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: leaving ? null : SnackBarBehavior.floating,
+          margin: leaving
+              ? null
+              : EdgeInsets.fromLTRB(
+                  16,
+                  0,
+                  16,
+                  // Room for the message itself above a very tall sheet.
+                  (height * sheet + 12).clamp(0, height - 180),
+                ),
+        ),
+      );
+  }
+
+  /// Sends one of [FoodFinish]'s calls for [orderId] and acts on what every
+  /// call has in common. True when it went through; a null result means the
+  /// driver backed out before anything was sent.
+  Future<bool> _send(
+    String orderId,
+    Future<FoodStepResult?> Function() call, {
+    bool ends = true,
+  }) async {
+    final cancellations = JobCancellations.instance;
+    setState(() => _isLoading = true);
+    if (ends) cancellations.markDriverEnding(orderId);
+    final result = await call();
+    if (ends && result?.step != FoodStep.done) {
+      cancellations.clearDriverEnding(orderId);
+    }
+    if (result == null) {
+      if (mounted) setState(() => _isLoading = false);
+      return false;
+    }
+    if (result.step == FoodStep.done) {
+      if (mounted) setState(() => _isLoading = false);
+      return true;
+    }
+    if (result.step == FoodStep.closed) {
+      // The app-root JobCancelListener closes the screen and says why.
+      cancellations.report(
+        JobCancelEvent(
+          orderId,
+          title: foodNotYoursTitle,
+          message: result.message,
+        ),
+      );
+    }
+    if (!mounted) return false;
+    setState(() {
+      _isLoading = false;
+      if (result.step == FoodStep.reportAgain) _noShowAt = null;
+    });
+    if (result.step == FoodStep.reportAgain) await _noShows.clear();
+    if (result.step == FoodStep.closed || _orderId != orderId) return false;
+    _applyStatus(result.status);
+    _say(result.message);
+    return false;
+  }
+
+  Future<void> _giveBack() async {
+    final id = _orderId;
+    if (id == null) return;
+    final reason = await showGiveBackSheet(context);
+    if (reason == null || !mounted || _orderId != id) return;
+    if (!await _send(id, () => _finish.giveBack(id, reason))) return;
+    _leave('คืนงานแล้ว ระบบกำลังหาไรเดอร์คนใหม่');
+  }
+
+  Future<void> _reportNoShow() async {
+    final id = _orderId;
+    if (id == null) return;
+    final ok = await showNoShowSheet(context, callButton: _callButton);
+    if (!ok || !mounted || _orderId != id) return;
+    if (!await _send(id, () => _finish.reportNoShow(id), ends: false)) return;
+    final now = DateTime.now();
+    await _noShows.save(id, now);
+    if (mounted && _orderId == id) setState(() => _noShowAt = now);
+  }
+
+  Future<void> _closeAsFailed() async {
+    final id = _orderId;
+    if (id == null) return;
+    // The sheet that asks for the photo is also the "are you sure".
+    final sent = await _send(
+      id,
+      () => _failedProof.run((key) => _finish.failed(id, proofPhoto: key)),
+    );
+    if (!sent) return;
+    await _noShows.clear();
+    if (!mounted) return;
+    // As after a delivery (PaymentScreen): a fresh connection, back online.
+    final socket = ref.read(socketServiceProvider);
+    final online = ref.read(onlineStatusProvider.notifier);
+    _leave('ปิดงานแล้ว (ส่งไม่สำเร็จ)');
+    socket.disconnect();
+    online.setStatus(true, force: true);
+  }
+
+  /// Off the order by the driver's own hand: back home, waiting for jobs.
+  void _leave(String message) {
+    if (!mounted) return;
+    _say(message, leaving: true);
+    ref.read(incomingJobControllerProvider.notifier).dismissModal();
+    PushNotificationService.instance.cancelJobAlerts();
+    context.go(AppRoutes.homeNamedPage);
+  }
+
+  Future<void> _deliver(String orderId) async {
+    final sent = await _send(
+      orderId,
+      () => _deliveryProof.run(
+        (key) => _finish.delivered(orderId, proofPhoto: key),
+      ),
+    );
+    if (!sent) return;
+    await _noShows.clear();
+    if (mounted) context.push('/payment');
+  }
+
+  /// The main button: on to the order's next stage.
+  Future<void> _handleStateTransition() async {
+    final id = _orderId;
+    if (id == null) return;
+    switch (_currentState) {
+      case FoodLiveState.headingToRestaurant:
+        // No food API for the arrival: tell the socket and move on locally.
+        ref
+            .read(socketServiceProvider)
+            .updateJobStatus(id, 'ARRIVED_AT_RESTAURANT');
+        setState(() => _currentState = FoodLiveState.atRestaurant);
+      case FoodLiveState.atRestaurant:
+        // Still cooking: the backend refuses a pick-up before
+        // READY_FOR_PICKUP. Ask again in case the ready frame was missed.
+        if (_preparing) {
+          setState(() => _isLoading = true);
+          final preparing = await _stillPreparing(id);
+          if (!mounted) return;
+          setState(() => _isLoading = false);
+          if (preparing) {
+            _say('ร้านยังเตรียมอาหารไม่เสร็จ รอสักครู่');
+            return;
+          }
+        }
+        if (await _send(id, () => _finish.pickedUp(id), ends: false)) {
+          _applyStatus('DRIVER_PICKED_UP');
+        }
+      case FoodLiveState.delivering:
+        await _deliver(id);
     }
   }
 
@@ -898,8 +1191,9 @@ class _FoodLiveScreenState extends ConsumerState<FoodLiveScreen> {
     try {
       final held = activeFoodOrderFrom(
         await getIt<JobLiveRepository>().getActiveFoodOrder(),
+        orderId: jobId,
       );
-      if (held == null || held.json['id']?.toString() != jobId) return false;
+      if (held == null) return false;
       final preparing = isRestaurantPreparing(held.status);
       if (mounted) setState(() => _preparing = preparing);
       return preparing;

@@ -6,6 +6,7 @@ import 'package:massdrive/core/constants/app_routes.dart';
 import 'package:massdrive/core/services/job_cancellation.dart';
 import 'package:massdrive/core/services/push_notification_service.dart';
 import 'package:massdrive/features/dependency_injection.dart';
+import 'package:massdrive/features/food_live/domain/food_order.dart';
 import 'package:massdrive/features/incoming_job/presentation/controllers/incoming_job_controller.dart';
 import 'package:massdrive/features/job_live/domain/repositories/job_live_repository.dart';
 import 'package:massdrive/features/messenger/presentation/controllers/messenger_controller.dart';
@@ -68,7 +69,7 @@ class _JobCancelListenerState extends ConsumerState<JobCancelListener>
       showJobEndedDialog(jobClosedByAdminTitle, jobClosedByAdminMessage);
     } else {
       showJobEndedDialog(
-        'งานถูกยกเลิก',
+        e.title ?? 'งานถูกยกเลิก',
         '${e.message ?? jobCancelledMessage(e.cancelledBy, food: food)}\n'
             'กลับไปรอรับงานใหม่ได้เลย',
       );
@@ -95,11 +96,26 @@ class _JobCancelListenerState extends ConsumerState<JobCancelListener>
     if (current == null || !_liveJobRoutes.contains(_path)) return;
     try {
       final repo = getIt<JobLiveRepository>();
+      if (current.isFood) {
+        final id = current.jobId;
+        final hold = foodHoldOf(await repo.getActiveFoodOrder(), id).hold;
+        if (!mounted ||
+            hold != FoodHold.gone ||
+            JobCancellations.instance.isDriverEnding(id)) {
+          return;
+        }
+        JobCancellations.instance.report(
+          JobCancelEvent(
+            id,
+            title: foodNotYoursTitle,
+            message: foodNotYoursMessage,
+          ),
+        );
+        return;
+      }
       final active = await repo.getActiveSummary();
       if (!mounted || active.any((a) => a.id == current.jobId)) return;
-      final status = current.isFood
-          ? null
-          : await repo.getJobStatus(current.jobId);
+      final status = await repo.getJobStatus(current.jobId);
       if (!mounted) return;
       JobCancellations.instance.report(
         JobCancelEvent(current.jobId, closedByAdmin: status == 'COMPLETED'),
