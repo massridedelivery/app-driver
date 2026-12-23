@@ -22,6 +22,7 @@ import 'package:massdrive/features/chat/domain/entities/chat_vertical.dart';
 import 'package:massdrive/features/chat/presentation/screens/chat_screen.dart';
 import 'package:massdrive/core/utils/baht.dart';
 import 'package:massdrive/features/home/presentation/screens/home_screen.dart';
+import 'package:massdrive/features/incoming_job/domain/models/food_order_lines.dart';
 import 'package:massdrive/features/incoming_job/domain/models/offer_headline.dart';
 import 'package:massdrive/core/constants/app_routes.dart';
 import 'package:massdrive/core/services/job_cancellation.dart';
@@ -705,7 +706,7 @@ class _FoodLiveScreenState extends ConsumerState<FoodLiveScreen> {
   // =========================================================================
   Widget _buildOrderItemsList() {
     final currentJob = ref.watch(incomingJobControllerProvider).currentJob;
-    final items = currentJob?.orderItems ?? [];
+    final items = FoodOrderLine.listFrom(currentJob?.orderItems);
 
     if (items.isEmpty) {
       if (currentJob?.itemSummary != null &&
@@ -759,9 +760,7 @@ class _FoodLiveScreenState extends ConsumerState<FoodLiveScreen> {
           ),
           const SizedBox(height: 10),
           ...items.map((item) {
-            final name = item['name'] ?? '';
-            final qty = item['qty'] ?? 1;
-            final note = item['note'] as String?;
+            final note = item.note;
 
             return Padding(
               padding: const EdgeInsets.only(bottom: 6),
@@ -776,7 +775,7 @@ class _FoodLiveScreenState extends ConsumerState<FoodLiveScreen> {
                     ),
                     alignment: Alignment.center,
                     child: Text(
-                      '${qty}x',
+                      '${item.qty}x',
                       style: AppTypography.support1.copyWith(
                         color: Colors.white,
                       ),
@@ -788,12 +787,12 @@ class _FoodLiveScreenState extends ConsumerState<FoodLiveScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          name,
+                          item.name,
                           style: AppTypography.caption4.copyWith(
                             color: AppColors.semanticGrayNeutralFgWhite,
                           ),
                         ),
-                        if (note != null && note.isNotEmpty)
+                        if (note != null)
                           Text(
                             note,
                             style: AppTypography.caption5.copyWith(

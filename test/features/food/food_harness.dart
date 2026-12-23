@@ -65,7 +65,13 @@ Map<String, dynamic> foodOrder(String status, {String id = 'O1'}) => {
   'total_amount': 160,
   'payment_method': 'CASH',
   'items': [
-    {'name': 'ข้าวมันไก่', 'quantity': 2, 'unit_price': 60, 'subtotal': 120},
+    {
+      'name': 'ข้าวมันไก่',
+      'quantity': 2,
+      'unit_price': 60,
+      'subtotal': 120,
+      'notes': 'ไม่ใส่หนัง',
+    },
   ],
 };
 

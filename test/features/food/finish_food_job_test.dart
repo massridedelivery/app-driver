@@ -25,6 +25,13 @@ void main() {
     return app;
   }
 
+  testWidgets('says how many of each dish to pick up', (tester) async {
+    final app = FoodApp(tester);
+    await app.open('READY_FOR_PICKUP');
+    expect(find.text('2x'), findsOneWidget);
+    expect(find.text('ไม่ใส่หนัง'), findsOneWidget);
+  });
+
   group('customer not there', () {
     testWidgets('report, wait, then close as not delivered', (tester) async {
       final app = await noShowReported(tester);
