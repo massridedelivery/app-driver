@@ -135,7 +135,14 @@ class AppRouter {
     return staysInJob ? null : AppRoutes.forceUpdateNamedPage;
   }
 
-  static final GoRouter _router = GoRouter(
+  /// Swaps in a router of stub screens (the real ones need the whole app).
+  /// It must use the given key: app-wide dialogs find their context by it.
+  @visibleForTesting
+  static void debugUseRouter(
+    GoRouter Function(GlobalKey<NavigatorState> rootKey) build,
+  ) => _router = build(_rootNavigatorKey);
+
+  static GoRouter _router = GoRouter(
     initialLocation: AppRoutes.splashNamedPage,
     debugLogDiagnostics: true,
     navigatorKey: _rootNavigatorKey,
