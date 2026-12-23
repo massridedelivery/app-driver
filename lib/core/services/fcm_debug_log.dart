@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:get_storage/get_storage.dart';
+import 'package:massdrive/core/utils/log_redaction.dart';
 
 class FcmLogEntry {
   final DateTime time;
@@ -67,8 +68,10 @@ class FcmDebugLog {
     );
   }
 
+  /// Kept on the phone in every build; the device log gets it in debug only.
+  /// Pass a push's data through [redactForLog] first.
   static void log(String message) {
-    debugPrint('FCM_LOG: $message');
+    if (kDebugMode) debugPrint('FCM_LOG: $message');
     _fireAndForget(() async {
       final entries = read();
       entries.insert(0, FcmLogEntry(DateTime.now(), message));

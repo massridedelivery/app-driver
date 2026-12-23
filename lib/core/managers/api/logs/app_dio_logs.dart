@@ -1,32 +1,12 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:massdrive/core/utils/log_redaction.dart';
 import 'package:massdrive/core/utils/string_util.dart';
 import 'package:talker_dio_logger/dio_logs.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
 const _encoder = JsonEncoder.withIndent('  ');
-const _hiddenValue = '*****';
-
-/// Never logged: the bearer header and any token field (access / refresh /
-/// FCM / VoIP) in a body, request or response.
-bool _isSecretKey(Object? key) {
-  final k = key.toString().toLowerCase();
-  return k == 'authorization' || k.contains('token') || k == 'secret';
-}
-
-/// [data] with every secret value masked, at any depth.
-Object? redactSecrets(Object? data) {
-  if (data is Map) {
-    return {
-      for (final e in data.entries)
-        e.key: _isSecretKey(e.key) ? _hiddenValue : redactSecrets(e.value),
-    };
-  }
-  if (data is List) return [for (final v in data) redactSecrets(v)];
-  return data;
-}
-
 class AppDioRequestLog extends DioRequestLog {
   AppDioRequestLog(
     super.message, {
@@ -54,7 +34,9 @@ class AppDioRequestLog extends DioRequestLog {
 
     try {
       if (queryParameters.isNotEmpty) {
-        final prettyQueryParameters = _encoder.convert(queryParameters);
+        final prettyQueryParameters = _encoder.convert(
+          redactForLog(queryParameters),
+        );
         msg += '\nParameters: ${prettyQueryParameters.truncateTo(500)}';
       }
 
@@ -63,8 +45,8 @@ class AppDioRequestLog extends DioRequestLog {
         if (data is FormData) {
           final formDataMap = <String, dynamic>{};
           for (var field in data.fields) {
-            formDataMap[field.key] = _isSecretKey(field.key)
-                ? _hiddenValue
+            formDataMap[field.key] = isPrivateLogKey(field.key)
+                ? hiddenLogValue
                 : field.value;
           }
           for (var file in data.files) {
@@ -77,7 +59,7 @@ class AppDioRequestLog extends DioRequestLog {
 
           msg += '\nData: ${_encoder.convert(formDataMap).truncateTo(500)}';
         } else {
-          final prettyData = _encoder.convert(redactSecrets(data));
+          final prettyData = _encoder.convert(redactForLog(data));
           msg += '\nData: ${prettyData.truncateTo(500)}';
         }
       }
@@ -86,7 +68,7 @@ class AppDioRequestLog extends DioRequestLog {
         // HTTP headers are case-insensitive by standard
         _replaceHiddenHeaders(headers);
 
-        final prettyHeaders = _encoder.convert(headers);
+        final prettyHeaders = _encoder.convert(redactForLog(headers));
         msg += '\nHeaders: ${prettyHeaders.truncateTo(300)}';
       }
 
@@ -100,14 +82,14 @@ class AppDioRequestLog extends DioRequestLog {
 
   String _buildCurlCommand(RequestOptions options) {
     final method = options.method.toUpperCase();
-    final uri = options.uri.toString();
+    final uri = _maskedUri(options.uri);
 
     // Header flags: -H 'key: value' joined inline (skip internal Dio keys)
     final headerFlags = options.headers.entries
         .where((e) => !e.key.toString().startsWith('_'))
         .map(
           (e) =>
-              "-H '${e.key}: ${_isSecretKey(e.key) ? _hiddenValue : e.value}'",
+              "-H '${e.key}: ${isPrivateLogKey(e.key) ? hiddenLogValue : e.value}'",
         )
         .join(' ');
 
@@ -119,14 +101,14 @@ class AppDioRequestLog extends DioRequestLog {
         final formParts = <String>[
           for (final field in data.fields)
             "-F '${field.key}="
-                "${_isSecretKey(field.key) ? _hiddenValue : field.value}'",
+                "${isPrivateLogKey(field.key) ? hiddenLogValue : field.value}'",
           for (final file in data.files)
             "-F '${file.key}=@${file.value.filename ?? 'file'}'",
         ];
         bodyFlag = ' ${formParts.join(' ')}';
       } else {
         try {
-          bodyFlag = " -d '${json.encode(redactSecrets(data))}'";
+          bodyFlag = " -d '${json.encode(redactForLog(data))}'";
         } catch (_) {
           bodyFlag = " -d '<body>'";
         }
@@ -136,6 +118,17 @@ class AppDioRequestLog extends DioRequestLog {
     final headerPart = headerFlags.isNotEmpty ? ' $headerFlags' : '';
     return "curl -X $method '$uri'$headerPart$bodyFlag";
   }
+
+  String _maskedUri(Uri uri) => uri.hasQuery
+      ? uri
+            .replace(
+              queryParameters: {
+                for (final e in uri.queryParametersAll.entries)
+                  e.key: isPrivateLogKey(e.key) ? hiddenLogValue : e.value,
+              },
+            )
+            .toString()
+      : uri.toString();
 
   void _replaceHiddenHeaders(Map<dynamic, dynamic> headers) {
     // HTTP headers are case-insensitive by standard
@@ -148,7 +141,7 @@ class AppDioRequestLog extends DioRequestLog {
       final lowerCaseHiddenHeader = hiddenHeader.toLowerCase();
       if (lowerCaseHeaders.containsKey(lowerCaseHiddenHeader)) {
         final originalHeader = lowerCaseHeaders[lowerCaseHiddenHeader]!;
-        headers[originalHeader] = _hiddenValue;
+        headers[originalHeader] = hiddenLogValue;
       }
     }
   }
@@ -187,11 +180,11 @@ class AppDioResponseLog extends DioResponseLog {
 
     try {
       if (data != null) {
-        final prettyData = _encoder.convert(redactSecrets(data));
+        final prettyData = _encoder.convert(redactForLog(data));
         msg += '\nData: ${prettyData.truncateTo(500)}';
       }
       if (headers.isNotEmpty) {
-        final prettyHeaders = _encoder.convert(headers);
+        final prettyHeaders = _encoder.convert(redactForLog(headers));
         msg += '\nHeaders: ${prettyHeaders.truncateTo(300)}';
       }
     } catch (_) {
@@ -240,12 +233,12 @@ class AppDioErrorLog extends DioErrorLog {
     }
 
     if (data != null) {
-      final prettyData = _encoder.convert(redactSecrets(data));
+      final prettyData = _encoder.convert(redactForLog(data));
       msg += '\nData: ${prettyData.truncateTo(500)}';
     }
 
     if (!(headers?.isEmpty ?? true)) {
-      final prettyHeaders = _encoder.convert(headers!.map);
+      final prettyHeaders = _encoder.convert(redactForLog(headers!.map));
       msg += '\nHeaders: ${prettyHeaders.truncateTo(300)}';
     }
 

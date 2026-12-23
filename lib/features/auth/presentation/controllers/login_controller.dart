@@ -25,9 +25,7 @@ class LoginController extends _$LoginController {
   }
 
   Future<bool> loginWithPhone() async {
-    debugPrint(
-      'LoginController.loginWithPhone called with: ${state.phoneNumber}',
-    );
+    if (kDebugMode) debugPrint('LoginController.loginWithPhone called');
     // The button stays disabled until the number is valid; never send one
     // that isn't.
     if (!isValidThaiPhone(state.phoneNumber)) {
@@ -69,9 +67,11 @@ class LoginController extends _$LoginController {
         state.phoneNumber,
         deviceId,
       );
-      debugPrint(
-        'LoginController: Use case success: refId=${otpResponse.refId}, isRegistered=${otpResponse.isRegistered}',
-      );
+      if (kDebugMode) {
+        debugPrint(
+          'LoginController: OTP sent, isRegistered=${otpResponse.isRegistered}',
+        );
+      }
 
       state = state.copyWith(
         isLoading: false,

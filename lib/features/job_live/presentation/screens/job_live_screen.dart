@@ -259,7 +259,9 @@ class _JobLiveViewState extends ConsumerState<_JobLiveView> {
     );
 
     final bool canNav = await canLaunchUrl(navUri);
-    debugPrint('NAV: dest=$lat,$lng  canLaunch(google.navigation)=$canNav');
+    if (kDebugMode) {
+      debugPrint('NAV: canLaunch(google.navigation)=$canNav');
+    }
 
     try {
       if (canNav) {

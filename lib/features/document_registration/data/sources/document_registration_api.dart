@@ -114,7 +114,7 @@ class DocumentRegistrationApi {
     );
 
     // Step 3: POST /api/media/confirm makes the file permanent.
-    debugPrint('[$tag] Step3: POST media/confirm | file_key=$fileKey');
+    debugPrint('[$tag] Step3: POST media/confirm');
     final Response<dynamic> confirm;
     try {
       confirm = await dio.post(
@@ -143,29 +143,13 @@ class DocumentRegistrationApi {
 
   Future<List<dynamic>> fetchDocuments() async {
     final response = await dio.get(Endpoints.documentConfirm);
-    try {
-      final list = response.data as List<dynamic>;
-      debugPrint('=== DEBUG /api/driver/documents RAW RESPONSE ===');
-      debugPrint(list.toString());
-      debugPrint('=== UNAPPROVED DOCUMENTS ===');
-      bool hasUnapproved = false;
-      for (final doc in list) {
-        if (doc is Map<String, dynamic>) {
-          final status = doc['status'] as String? ?? '';
-          if (status != 'approved') {
-            hasUnapproved = true;
-            debugPrint('Doc Type: ${doc['doc_type']} | Status: $status | Reason: ${doc['rejection_reason']}');
-          }
-        }
+    final list = response.data as List<dynamic>;
+    if (kDebugMode) {
+      for (final doc in list.whereType<Map<String, dynamic>>()) {
+        debugPrint('Document ${doc['doc_type']}: ${doc['status']}');
       }
-      if (!hasUnapproved) {
-        debugPrint('All documents are approved!');
-      }
-      debugPrint('================================================');
-    } catch (e) {
-      debugPrint('Error debugging documents: $e');
     }
-    return response.data as List<dynamic>;
+    return list;
   }
 
   Future<String> getTemporaryViewUrl(String fileKey) async {
@@ -247,7 +231,7 @@ class DocumentRegistrationApi {
     );
 
     // Step 4: Update Payout Method — PUT /api/driver/payouts/method
-    debugPrint('[Upload Passbook] Step4: PUT payouts/method | file_key=$fileKey');
+    debugPrint('[Upload Passbook] Step4: PUT payouts/method');
     final payoutResponse = await dio.put(
       Endpoints.driverPayoutsMethod,
       data: {

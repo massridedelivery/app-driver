@@ -1,9 +1,11 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get_it/get_it.dart';
 import 'package:injectable/injectable.dart';
 import 'package:massdrive/core/auth/session_notifier.dart';
 import 'package:massdrive/core/configs/environment_config.dart';
+import 'package:massdrive/core/constants/qa_tools.dart';
 import 'package:massdrive/core/data/secure_storage/secure_storage_manager.dart';
 import 'package:massdrive/core/managers/api/logs/app_dio_logger_interceptor.dart';
 import 'package:massdrive/core/managers/api/refresh/app_dio_refreshtoken_interceptor.dart';
@@ -42,7 +44,10 @@ abstract class NetworkModule {
         // redirect the driver back to login.
         onTokenExpired: () => SessionNotifier.instance.setAuthenticated(false),
       ),
-      AppDioLoggerInterceptor(LoggerManager.instance.talker),
+      AppDioLoggerInterceptor(
+        LoggerManager.instance.talker,
+        level: ApiLogLevel.of(debug: kDebugMode, qaTools: kQaToolsEnabled),
+      ),
       ProfileErrorInterceptor(),
     ]);
 

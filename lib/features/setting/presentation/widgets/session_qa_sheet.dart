@@ -5,14 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:massdrive/core/constants/app_colors.dart';
 import 'package:massdrive/core/constants/app_typography.dart';
+import 'package:massdrive/core/constants/qa_tools.dart';
 import 'package:massdrive/core/managers/api/refresh/app_dio_refreshtoken_interceptor.dart';
 import 'package:massdrive/core/theme/app_palette.dart';
 import 'package:massdrive/features/dependency_injection.dart';
-
-/// Compile-time switch for QA-only tools. Off unless the build passes
-/// `--dart-define=QA_TOOLS=true`, so store builds carry no entry point and the
-/// compiler drops the sheet.
-const bool kQaToolsEnabled = bool.fromEnvironment('QA_TOOLS');
 
 /// "ทดสอบ session" for QA: opened by tapping the version label 7 times in
 /// Settings, only in builds with [kQaToolsEnabled]. Starts refreshes on demand
