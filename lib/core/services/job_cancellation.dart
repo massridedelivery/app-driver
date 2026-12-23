@@ -14,6 +14,7 @@ class JobCancelEvent {
   const JobCancelEvent(
     this.jobId, {
     this.cancelledBy,
+    this.title,
     this.message,
     this.closedByAdmin = false,
   });
@@ -22,6 +23,10 @@ class JobCancelEvent {
 
   /// `customer` | `admin` | `system`; null when the source doesn't say.
   final String? cancelledBy;
+
+  /// The dialog's title, when "งานถูกยกเลิก" isn't true (a food order that
+  /// goes on with another rider).
+  final String? title;
 
   /// What to tell the driver, when the source knows better than
   /// [jobCancelledMessage] (a food order that ended without delivery).
@@ -60,7 +65,11 @@ JobCancelEvent? jobCancelFromSocket(
 ) {
   if (foodFrameOf(type, raw, data) case final f?
       when isFoodOrderEndedFrame(type, f.status)) {
-    return JobCancelEvent(f.orderId, message: foodOrderEndedMessage(f.status));
+    return JobCancelEvent(
+      f.orderId,
+      title: foodOrderEndedTitle(f.reason),
+      message: foodOrderEndedMessage(f.status, reason: f.reason),
+    );
   }
   if (type != 'job_status' && type != 'ORDER_STATUS_UPDATED') return null;
   Object? read(String k) => raw[k] ?? data?[k];
@@ -75,9 +84,11 @@ JobCancelEvent? jobCancelFromSocket(
 }
 
 /// The `job_cancelled` push (`data.type`, `job_id`, `cancelled_by`), or
-/// `job_completed_by_admin` (`job_id`) for a ride the back office closed.
+/// `job_completed_by_admin` (`job_id`) for a ride the back office closed, or
+/// a food order's `order_cancelled` (`order_id`, `reason` or `status`).
 JobCancelEvent? jobCancelFromPush(Map<String, dynamic> data) {
   final type = data['type']?.toString();
+  if (type == 'order_cancelled') return jobCancelFromSocket(type!, data, null);
   if (type != 'job_cancelled' && type != 'job_completed_by_admin') return null;
   final id = data['job_id']?.toString();
   if (id == null || id.isEmpty) return null;
@@ -111,6 +122,7 @@ class JobCancellations {
   final _seen = <String>{};
   final _ownCompletions = <String>{};
   final _ownEndings = <String, String>{};
+  final _driverEnding = <String>{};
 
   Stream<JobCancelEvent> get events => _events.stream;
 
@@ -132,6 +144,23 @@ class JobCancellations {
   /// The driver's own ending didn't go through.
   void clearOwnEnding(String jobId) => _ownEndings.remove(jobId);
 
+  /// The driver is ending the food order [jobId] themselves (delivered, not
+  /// delivered, given back), from the request on: the backend then has them
+  /// on no order, which must not read as taken away from them.
+  void markDriverEnding(String jobId) => _driverEnding.add(jobId);
+
+  /// The request didn't go through.
+  void clearDriverEnding(String jobId) => _driverEnding.remove(jobId);
+
+  bool isDriverEnding(String jobId) => _driverEnding.contains(jobId);
+
+  /// The driver is on [jobId] (again): a food order taken off them, or given
+  /// back, can come back to them, and its next ending counts.
+  void onTaken(String jobId) {
+    _seen.remove(jobId);
+    _driverEnding.remove(jobId);
+  }
+
   void report(JobCancelEvent e) {
     if (e.closedByAdmin && _ownCompletions.contains(e.jobId)) return;
     if (_ownEndings[e.jobId] case final own? when !e.closedByAdmin) {
@@ -146,5 +175,6 @@ class JobCancellations {
     _seen.clear();
     _ownCompletions.clear();
     _ownEndings.clear();
+    _driverEnding.clear();
   }
 }

@@ -37,7 +37,7 @@
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
 		<key>NSCameraUsageDescription</key>
-		<string>ใช้กล้องเพื่อถ่ายรูปเอกสารและรูปโปรไฟล์สำหรับการลงทะเบียนคนขับ และถ่ายรูปจุดรับหรือพัสดุส่งให้ลูกค้าในแชท</string>
+		<string>ใช้กล้องเพื่อถ่ายรูปเอกสารและรูปโปรไฟล์สำหรับการลงทะเบียนคนขับ ถ่ายรูปจุดรับหรือพัสดุส่งให้ลูกค้าในแชท และถ่ายรูปยืนยันการส่งอาหาร</string>
 		<key>NSMicrophoneUsageDescription</key>
 		<string>ใช้ไมโครโฟนเพื่อโทรคุยกับลูกค้าในแอป</string>
 		<key>NSLocationWhenInUseUsageDescription</key>

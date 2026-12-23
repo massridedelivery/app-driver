@@ -260,6 +260,13 @@ abstract class Endpoints {
       '/api/food/driver/orders/:id/picked-up';
   static const foodDriverOrdersDelivered =
       '/api/food/driver/orders/:id/delivered';
+  // The customer can't be found: report it, then (after the office's wait)
+  // close the order as not delivered.
+  static const foodDriverOrdersNoShow = '/api/food/driver/orders/:id/no-show';
+  static const foodDriverOrdersFailed = '/api/food/driver/orders/:id/failed';
+  // Give an accepted order back before the pick-up (BE v1.6.32); /reject only
+  // declines an offer.
+  static const foodDriverOrdersCancel = '/api/food/driver/orders/:id/cancel';
   static const foodDriverOrdersActive = '/api/food/driver/orders/active';
 
   // MARK: Messenger (Package Delivery) — SCRUM-41, driver side

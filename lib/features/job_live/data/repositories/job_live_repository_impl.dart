@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
+import 'package:massdrive/core/data/sources/api_error.dart';
 import '../../data/sources/job_live_api_service.dart';
 import '../../domain/models/active_item.dart';
 import '../../domain/repositories/job_live_repository.dart';
@@ -115,12 +116,10 @@ class JobLiveRepositoryImpl implements JobLiveRepository {
       if (response.statusCode == 200 || response.statusCode == 201) {
         return response.data;
       }
-    } on DioException catch (e) {
-      if (e.response?.statusCode == 404) {
-        return null; // Gracefully handle "no active food order"
-      }
-      rethrow;
     } catch (e) {
+      // "No active food order". BaseApiService hands the 404 over as an
+      // ApiException, not a DioException.
+      if (ApiError.httpOf(e).status == 404) return null;
       rethrow;
     }
     return null;

@@ -10,6 +10,7 @@ import 'package:massdrive/features/call/domain/call_kind.dart';
 import 'package:massdrive/features/call/domain/call_models.dart';
 import 'package:massdrive/features/incoming_job/presentation/controllers/incoming_job_controller.dart';
 import 'package:massdrive/features/income/domain/models/topup.dart';
+import 'package:massdrive/features/food_live/domain/food_push.dart';
 import 'package:massdrive/features/messenger/presentation/controllers/messenger_controller.dart';
 import 'package:massdrive/features/chat/domain/chat_push_target.dart';
 import 'package:massdrive/core/auth/session_notifier.dart';
@@ -321,6 +322,10 @@ class PushNotificationService {
           _openLoan(route);
           return;
         }
+        if (foodOrderIdFromRoute(route) case final orderId?) {
+          openFoodOrder(orderId);
+          return;
+        }
         if (route != null) _navigateTo(route);
       },
     );
@@ -338,6 +343,14 @@ class PushNotificationService {
     // opened the app from closed: no response callback fires for it.
     final launch = await _localNotifications.getNotificationAppLaunchDetails();
     final route = launch?.notificationResponse?.payload;
+    // Likewise a food push the app drew itself, tapped after it was closed.
+    if (launch?.didNotificationLaunchApp ?? false) {
+      if (foodOrderIdFromRoute(route) case final orderId?) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => openFoodOrder(orderId),
+        );
+      }
+    }
     if ((launch?.didNotificationLaunchApp ?? false) &&
         route != null &&
         Uri.tryParse(route)?.path == AppRoutes.advanceJobsNamedPage) {
@@ -460,6 +473,7 @@ class PushNotificationService {
           campaign?.payload ??
           _advanceJobsPayload(message.data) ??
           loanRoute ??
+          _foodPayload(message.data) ??
           message.data['route'] as String?,
     );
   }
@@ -518,6 +532,43 @@ class PushNotificationService {
       extra: campaign.notificationId,
     );
   }
+
+  /// Opens the food order a push is about ([IncomingJobController
+  /// .openFoodOrderFromPush]). Waits out a cold start: the startup's own
+  /// active-job check takes up to 8 s before the splash goes.
+  @visibleForTesting
+  void openFoodOrder(String orderId, [int tries = 0]) {
+    final path = AppRouter.currentPath;
+    final ctx = AppRouter.rootContext;
+    final ready =
+        ctx != null &&
+        ctx.mounted &&
+        SessionNotifier.instance.isAuthenticated &&
+        path.isNotEmpty &&
+        path != AppRoutes.splashNamedPage;
+    if (!ready) {
+      if (tries < 80) {
+        Future.delayed(
+          const Duration(milliseconds: 250),
+          () => openFoodOrder(orderId, tries + 1),
+        );
+      }
+      return;
+    }
+    FcmDebugLog.log('Food push tapped: $orderId');
+    unawaited(
+      ProviderScope.containerOf(ctx, listen: false)
+          .read(incomingJobControllerProvider.notifier)
+          .openFoodOrderFromPush(orderId),
+    );
+  }
+
+  /// The local notification's tap target for a food order push.
+  String? _foodPayload(Map<String, dynamic> data) =>
+      switch (foodOrderIdFromPush(data)) {
+        final id? => foodLivePayload(id),
+        null => null,
+      };
 
   /// Opens a loan screen on top of home, once the session is restored and
   /// the splash is gone (a cold start from the push). The screen loads its
@@ -587,6 +638,11 @@ class PushNotificationService {
     }
     if (messengerStatusOverrideOf(type, message.data) case final o?) {
       MessengerStatusOverrides.instance.report(o);
+      return;
+    }
+    // A food order given to the driver, or ready at the restaurant.
+    if (foodOrderIdFromPush(message.data) case final orderId?) {
+      openFoodOrder(orderId);
       return;
     }
     if (type == 'held_fare_approved' || type == 'held_fare_rejected') {

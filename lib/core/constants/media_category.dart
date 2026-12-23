@@ -42,6 +42,13 @@ enum MediaCategory {
     privacy: MediaPrivacy.private,
     maxSizeBytes: 5 * 1024 * 1024, // 5 MB
     allowedMimeTypes: ['image/jpeg', 'image/png', 'application/pdf'],
+  ),
+  deliveryProof(
+    purpose: 'delivery_proof',
+    description: 'Photo of the food at the door',
+    privacy: MediaPrivacy.private,
+    maxSizeBytes: 10 * 1024 * 1024, // 10 MB
+    allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
   );
 
   const MediaCategory({
