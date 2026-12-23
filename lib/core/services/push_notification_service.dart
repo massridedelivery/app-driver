@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:massdrive/core/utils/log_redaction.dart';
 import 'package:massdrive/features/referral/domain/driver_referral.dart';
 import 'package:massdrive/features/advance_booking/data/advance_reminder_scheduler.dart';
 import 'package:massdrive/features/advance_booking/domain/advance_pushes.dart';
@@ -169,7 +170,6 @@ Future<void> _showJobNotification(
 /// stops it on `call_ended`) — the app isn't running to do it.
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  debugPrint('FCM(bg): id=${message.messageId} data=${message.data}');
   if (defaultTargetPlatform == TargetPlatform.android &&
       isCallPush(message.data)) {
     try {
@@ -193,7 +193,8 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     await GetStorage.init();
   } catch (_) {}
   FcmDebugLog.log(
-    'Background message received: id=${message.messageId} data=${message.data}',
+    'Background message received: id=${message.messageId} '
+    'data=${redactForLog(message.data)}',
   );
 }
 
@@ -346,12 +347,9 @@ class PushNotificationService {
   }
 
   void _onForegroundMessage(RemoteMessage message) {
-    debugPrint(
-      'FCM(fg): id=${message.messageId} '
-      'title=${message.notification?.title} data=${message.data}',
-    );
     FcmDebugLog.log(
-      'Foreground message received: id=${message.messageId} data=${message.data}',
+      'Foreground message received: id=${message.messageId} '
+      'data=${redactForLog(message.data)}',
     );
 
     // In-app call ringing / stopped: the call controller rings it through
@@ -566,7 +564,6 @@ class PushNotificationService {
   /// driver to a screen by including a `route` path (e.g. `/incoming-job`) in
   /// the message data; unknown or missing routes are ignored.
   void _handleTap(RemoteMessage message) {
-    debugPrint('FCM(tap): id=${message.messageId} data=${message.data}');
     FcmDebugLog.log(
       'Notification tapped: id=${message.messageId} route=${message.data['route']}',
     );

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -220,7 +221,8 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
           return const Center(child: MassLoadingM(size: 56));
         },
         errorBuilder: (context, error, stackTrace) {
-          debugPrint('Remote image load error: $error');
+          // The error names the signed address of the document's photo.
+          if (kDebugMode) debugPrint('Remote image load error: $error');
           return Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
