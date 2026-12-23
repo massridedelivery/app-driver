@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
+import 'package:massdrive/core/data/sources/api_error.dart';
 import '../../data/sources/job_live_api_service.dart';
 import '../../domain/models/active_item.dart';
 import '../../domain/repositories/job_live_repository.dart';
@@ -38,38 +38,39 @@ class JobLiveRepositoryImpl implements JobLiveRepository {
 
   @override
   Future<List<ActiveItem>> getActiveSummary() async {
+    final Object? data;
     try {
-      final response = await _apiService.getActiveSummary();
-      final data = response.data;
-      final list = (data is Map<String, dynamic> ? data['active'] : data);
-      if (list is List) {
-        return list
-            .whereType<Map<String, dynamic>>()
-            .map(ActiveItem.fromJson)
-            .toList();
-      }
-      return [];
-    } on DioException catch (e) {
-      // Idle (404) or endpoint not deployed yet → treat as "nothing active".
-      if (e.response?.statusCode == 404) return [];
-      if (kDebugMode) debugPrint('JobLiveRepository.getActiveSummary error: $e');
-      return [];
+      data = (await _apiService.getActiveSummary()).data;
     } catch (e) {
-      if (kDebugMode) debugPrint('JobLiveRepository.getActiveSummary error: $e');
-      return [];
+      // Idle (404) or endpoint not deployed yet → nothing active.
+      if (ApiError.httpOf(e).status == 404) return [];
+      rethrow;
     }
+    final list = data is Map && data.containsKey('active')
+        ? data['active'] ?? const []
+        : data;
+    // Not the backend's answer (a public Wi-Fi's login page, say).
+    if (list is! List) throw const FormatException('active jobs: not a list');
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(ActiveItem.fromJson)
+        .toList();
   }
 
   @override
   Future<String?> getJobStatus(String jobId) async {
+    final Object? data;
     try {
-      final data = (await _apiService.getJob(jobId)).data;
-      final job = data is Map && data['job'] is Map ? data['job'] : data;
-      return job is Map ? job['status']?.toString().toUpperCase() : null;
+      data = (await _apiService.getJob(jobId)).data;
     } catch (e) {
-      if (kDebugMode) debugPrint('JobLiveRepository.getJobStatus error: $e');
-      return null;
+      // Gone, or no longer this driver's.
+      if (ApiError.httpOf(e).status == 404) return null;
+      rethrow;
     }
+    final job = data is Map && data['job'] is Map ? data['job'] : data;
+    final status = job is Map ? job['status'] : null;
+    if (status == null) throw const FormatException('job: no status');
+    return status.toString().toUpperCase();
   }
 
   @override

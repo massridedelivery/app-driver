@@ -7,11 +7,12 @@ abstract class JobLiveRepository {
   Future<void> updateJobStatus(String jobId, Map<String, dynamic> data);
   Future<void> acceptJob(String jobId);
 
-  /// Cross-vertical active index (SCRUM-45). Returns `[]` when idle.
+  /// Cross-vertical active index (SCRUM-45). `[]` only when the backend says
+  /// the driver is idle; throws when it couldn't be asked.
   Future<List<ActiveItem>> getActiveSummary();
 
   /// A ride's status now (GET /api/driver/jobs/:id), upper-case; null when
-  /// it can't be read.
+  /// it's gone or no longer theirs (404). Throws when it couldn't be asked.
   Future<String?> getJobStatus(String jobId);
 
   Future<dynamic> getActiveJob({double? lat, double? lng});
